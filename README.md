@@ -182,4 +182,4 @@ Integration tests run against a separate `azidtalk_test` database as the runtime
 
 ## 📄 License
 
-🚧 **Not chosen yet.** This repository has no license file, so the code is not yet open source for reuse. A license will be added before the public launch.
+Released under the **MIT License**. See [`LICENSE`](LICENSE).
