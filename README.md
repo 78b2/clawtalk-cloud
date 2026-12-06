@@ -1,4 +1,4 @@
-# ☁️📞 AZID TALK — clawtalk-cloud
+# ☁️📞 CALL & contact center  — clawtalk-cloud
 
 **An open-source, web-based cloud contact center.** Business phone numbers, a browser softphone, visual call flows, ring groups, voicemail, a live wallboard, outbound campaigns, SMS and WhatsApp in one multi-tenant web app. No desk phones, no installed apps.
 
