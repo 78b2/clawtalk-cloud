@@ -1,0 +1,22 @@
+<!--
+  External trunk dialplan (`azidtalk_external`), reachable only by the `telnyx` Sofia profile (sip-trunk inbound).
+  Normalizes incoming PSTN DIDs to `+<digits>`, marks channel as `azid_trunk_inbound=telnyx`, and hands off to
+  Outbound ESL (`:8040`) so NestJS verifies the DID in PostgreSQL and invokes the tenant's Call Flow.
+-->
+<include>
+  <context name="azidtalk_external">
+    <extension name="telnyx_inbound_did">
+      <condition field="${sofia_profile_name}" expression="^telnyx$"/>
+      <condition field="destination_number" expression="^\+?([1-9][0-9]{6,14})$">
+        <action application="set" data="azid_trunk_inbound=telnyx"/>
+        <action application="set" data="azid_dialed_number=+$1"/>
+        <action application="set" data="azid_call_id=${uuid}"/>
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="media_hold_timeout=1800000"/>
+        <action application="set" data="absolute_codec_string=PCMU,PCMA,OPUS@48000h@20i"/>
+        <action application="export" data="hold_music=tone_stream://%(800,200,440);loops=-1" inline="true"/>
+        <action application="socket" data="$${azid_outbound_esl_target} async full"/>
+      </condition>
+    </extension>
+  </context>
+</include>

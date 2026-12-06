@@ -1,0 +1,56 @@
+<!--
+  Vonage SIP trunk (PSTN interconnect for campaign calls, Sprint 12 / vault 36). Its own profile on port 5090, so it never
+  shares the internal (5060, Kamailio) or telnyx (sip-trunk) profile.
+
+  - The gateway is named `vonage`: the only gateway the API dials (`sofia/gateway/vonage/<E.164>`, closed in
+    apps/api/src/modules/telephony/esl/esl-commands.ts).
+  - Host, username and password are `$${vonage_sip_*}` variables, set from VONAGE_SIP_DOMAIN, VONAGE_SIP_USERNAME and
+    VONAGE_SIP_PASSWORD by vars.xml (env-set). No literal secret lives in this file.
+  - With VONAGE_SIP_DOMAIN unset, vars.xml leaves the host at the `unconfigured.invalid` sentinel: the gateway has no
+    reachable host and no call can be placed through it.
+  - Inbound: `auth-calls` is on, and there are no directory users, so an unauthenticated INVITE is refused.
+-->
+<profile name="vonage">
+  <gateways>
+    <gateway name="vonage">
+      <param name="realm" value="$${vonage_sip_domain}"/>
+      <param name="proxy" value="$${vonage_sip_domain}"/>
+      <param name="from-domain" value="$${vonage_sip_domain}"/>
+      <param name="username" value="$${vonage_sip_username}"/>
+      <param name="password" value="$${vonage_sip_password}"/>
+      <param name="register" value="false"/>
+      <param name="caller-id-in-from" value="true"/>
+    </gateway>
+  </gateways>
+
+  <domains>
+  </domains>
+
+  <settings>
+    <param name="sip-ip" value="$${bind_server_ip}"/>
+    <param name="sip-port" value="5090"/>
+    <param name="rtp-ip" value="$${bind_server_ip}"/>
+    <param name="ext-sip-ip" value="auto-nat"/>
+    <param name="ext-rtp-ip" value="auto-nat"/>
+
+    <param name="inbound-codec-prefs" value="PCMU,PCMA"/>
+    <param name="outbound-codec-prefs" value="PCMU,PCMA"/>
+    <param name="inbound-codec-negotiation" value="generous"/>
+
+    <param name="dialplan" value="XML"/>
+    <param name="context" value="azidtalk_external"/>
+
+    <param name="auth-calls" value="true"/>
+    <param name="accept-blind-reg" value="false"/>
+    <param name="accept-blind-auth" value="false"/>
+    <param name="disable-register" value="true"/>
+    <param name="manage-presence" value="false"/>
+
+    <param name="enable-timer" value="true"/>
+    <param name="session-timeout" value="1800"/>
+    <param name="dtmf-type" value="rfc2833"/>
+    <param name="suppress-cng" value="true"/>
+    <param name="rtp-timer-name" value="soft"/>
+    <param name="user-agent-string" value="AZID TALK"/>
+  </settings>
+</profile>

@@ -1,0 +1,3 @@
+# setid destination flags priority attrs (spec 20 §6, §16.8). One FreeSWITCH node in Sprint 2.
+# sock= pins the relay socket to the voice side (D17).
+1 sip:10.0.10.11:5060 0 0 sock=udp:10.0.10.10:5060;name=fs1

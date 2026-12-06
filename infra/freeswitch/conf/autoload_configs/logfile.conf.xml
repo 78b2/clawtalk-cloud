@@ -1,0 +1,18 @@
+<configuration name="logfile.conf" description="File Logging">
+  <settings>
+    <param name="rotate-on-hup" value="true"/>
+  </settings>
+  <profiles>
+    <profile name="default">
+      <settings>
+        <param name="logfile" value="/var/log/freeswitch/freeswitch.log"/>
+        <!-- Absolute on purpose: log_dir is the 0700 tmpfs holding freeswitch.xml.fsxml (spec 20 D11). -->
+        <param name="rollover" value="10485760"/>
+        <param name="maximum-rotate" value="5"/>
+      </settings>
+      <mappings>
+        <map name="all" value="info,notice,warning,err,crit,alert"/>
+      </mappings>
+    </profile>
+  </profiles>
+</configuration>

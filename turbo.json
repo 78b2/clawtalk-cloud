@@ -1,0 +1,40 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["packages/config/*.json", "packages/config/eslint/**", ".prettierrc.json"],
+  "tasks": {
+    "db:generate": {
+      "outputs": ["src/generated/**"]
+    },
+    "build": {
+      "dependsOn": ["^build", "db:generate"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "@azidtalk/web#typecheck": {
+      "dependsOn": ["^build", "build"]
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "test:unit": {
+      "dependsOn": ["^build", "db:generate"],
+      "passThroughEnv": ["CI", "AZID_CLEAN_BUILD"]
+    },
+    "test:int": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "passThroughEnv": ["CI", "TEST_DATABASE_URL", "TEST_DATABASE_MIGRATE_URL"]
+    },
+    "test:smoke": {
+      "cache": false,
+      "passThroughEnv": ["CI", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "COMPOSE_FILE", "COMPOSE_PATH_SEPARATOR"]
+    },
+    "dev": {
+      "persistent": true,
+      "cache": false
+    }
+  }
+}

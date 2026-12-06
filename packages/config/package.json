@@ -1,0 +1,23 @@
+{
+  "name": "@azidtalk/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.nest.json": "./tsconfig.nest.json",
+    "./tsconfig.next.json": "./tsconfig.next.json",
+    "./eslint/base": "./eslint/base.js",
+    "./eslint/nest": "./eslint/nest.js",
+    "./eslint/next": "./eslint/next.js"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint-config-next": "16.4.6",
+    "typescript-eslint": "8.73.0"
+  },
+  "devDependencies": {
+    "eslint": "10.15.0",
+    "typescript": "6.0.3"
+  }
+}

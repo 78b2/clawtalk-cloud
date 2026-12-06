@@ -1,0 +1,13 @@
+<configuration name="opus.conf" description="Opus Codec Configuration">
+  <settings>
+    <param name="use-vbr" value="1"/>
+    <!-- DTX off (spec 20 deviation, Sprint 2): steady 50 pps during mute/silence keeps NAT/TURN bindings
+         alive and keeps media_timeout meaningful. With usedtx=1 an echo of silence sends almost nothing. -->
+    <param name="use-dtx" value="0"/>
+    <param name="complexity" value="10"/>
+    <param name="maxaveragebitrate" value="64000"/>
+    <param name="maxplaybackrate" value="48000"/>
+    <param name="sprop-maxcapturerate" value="48000"/>
+    <param name="sprop-stereo" value="1"/>
+  </settings>
+</configuration>

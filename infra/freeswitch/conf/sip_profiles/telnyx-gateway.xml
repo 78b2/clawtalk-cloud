@@ -1,0 +1,68 @@
+<!--
+  Telnyx SIP trunk (PSTN interconnect for campaign calls, vault 43 / Sprint 12). Its own profile on port 5091, so it never
+  shares the internal (5060, Kamailio), external (5080) or vonage (5090) profile.
+
+  - The gateway is named `telnyx`, the default member of the closed list PSTN_GATEWAYS in
+    apps/api/src/modules/telephony/esl/esl-commands.ts. The API dials `sofia/gateway/telnyx/<E.164>`.
+  - Signalling: sip.telnyx.com over TLS on port 5061 (Telnyx requires TLS 1.2 or higher for SIP connections).
+  - Credential authentication with registration: register=true. Outbound INVITEs are challenged with 407 and answered with
+    the connection username and password. Registration is also what tells Telnyx where to deliver inbound calls for the
+    numbers on this connection (Telnyx support article 4363904). Without it no inbound call can arrive.
+  - Host, username and password are $${telnyx_sip_*} variables, set from TELNYX_SIP_HOST, TELNYX_SIP_USERNAME and
+    TELNYX_SIP_PASSWORD by vars.xml (env-set). No literal secret lives in this file.
+  - With TELNYX_SIP_HOST unset, vars.xml leaves the host at the `unconfigured.invalid` sentinel: the gateway has no
+    reachable host and no call can be placed through it.
+  - Caller ID: caller-id-in-from=true, so the From user is origination_caller_id_number (the tenant DID, E.164).
+  - Inbound: auth-calls is on and there are no directory users, so an unauthenticated INVITE is refused.
+-->
+<profile name="telnyx">
+  <gateways>
+    <gateway name="telnyx">
+      <param name="realm" value="$${telnyx_sip_host}"/>
+      <param name="proxy" value="$${telnyx_sip_host}:5061;transport=tls"/>
+      <param name="from-domain" value="$${telnyx_sip_host}"/>
+      <param name="username" value="$${telnyx_sip_username}"/>
+      <param name="password" value="$${telnyx_sip_password}"/>
+      <param name="register" value="true"/>
+      <param name="register-transport" value="tls"/>
+      <param name="caller-id-in-from" value="true"/>
+    </gateway>
+  </gateways>
+
+  <domains>
+  </domains>
+
+  <settings>
+    <param name="sip-ip" value="$${bind_server_ip}"/>
+    <param name="sip-port" value="5091"/>
+    <param name="rtp-ip" value="$${bind_server_ip}"/>
+    <param name="ext-sip-ip" value="auto-nat"/>
+    <param name="ext-rtp-ip" value="auto-nat"/>
+
+    <param name="tls" value="true"/>
+    <param name="tls-sip-port" value="5092"/>
+    <param name="tls-version" value="tlsv1.2"/>
+    <param name="tls-verify-policy" value="out"/>
+    <param name="tls-verify-date" value="true"/>
+
+    <param name="inbound-codec-prefs" value="PCMU,PCMA"/>
+    <param name="outbound-codec-prefs" value="PCMU,PCMA"/>
+    <param name="inbound-codec-negotiation" value="generous"/>
+
+    <param name="dialplan" value="XML"/>
+    <param name="context" value="azidtalk_external"/>
+
+    <param name="auth-calls" value="true"/>
+    <param name="accept-blind-reg" value="false"/>
+    <param name="accept-blind-auth" value="false"/>
+    <param name="disable-register" value="false"/>
+    <param name="manage-presence" value="false"/>
+
+    <param name="enable-timer" value="true"/>
+    <param name="session-timeout" value="1800"/>
+    <param name="dtmf-type" value="rfc2833"/>
+    <param name="suppress-cng" value="true"/>
+    <param name="rtp-timer-name" value="soft"/>
+    <param name="user-agent-string" value="AZID TALK"/>
+  </settings>
+</profile>

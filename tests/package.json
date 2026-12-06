@@ -1,0 +1,21 @@
+{
+  "name": "@azidtalk/repo-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --project unit",
+    "test:unit": "vitest run --project unit",
+    "test:smoke": "vitest run --project smoke",
+    "test:e2e": "node e2e/support/with-stack-lock.mjs test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "@types/ws": "8.18.2",
+    "jszip": "3.10.2",
+    "vitest": "5.1.1",
+    "ws": "8.23.0",
+    "yaml": "2.9.1"
+  }
+}

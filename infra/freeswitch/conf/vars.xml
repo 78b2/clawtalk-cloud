@@ -1,0 +1,46 @@
+<include>
+  <!-- Domain (no directory users exist under it) -->
+  <X-PRE-PROCESS cmd="set" data="domain=azidtalk.local"/>
+  <X-PRE-PROCESS cmd="set" data="domain_name=azidtalk.local"/>
+
+  <!-- Codec priorities: Opus first for WebRTC (via rtpengine), PCMU/PCMA for PSTN -->
+  <X-PRE-PROCESS cmd="set" data="global_codec_prefs=OPUS,PCMU,PCMA"/>
+  <X-PRE-PROCESS cmd="set" data="outbound_codec_prefs=OPUS,PCMU,PCMA"/>
+  <X-PRE-PROCESS cmd="set" data="sound_rates=8000,16000,32000,48000"/>
+
+  <!-- voice network address (spec 19 §4) -->
+  <X-PRE-PROCESS cmd="set" data="bind_server_ip=10.0.10.11"/>
+  <X-PRE-PROCESS cmd="set" data="external_rtp_ip=10.0.10.11"/>
+  <X-PRE-PROCESS cmd="set" data="external_sip_ip=10.0.10.11"/>
+
+  <!-- RTP port range, internal only (spec 19 §3) -->
+  <X-PRE-PROCESS cmd="set" data="rtp_start_port=16384"/>
+  <X-PRE-PROCESS cmd="set" data="rtp_end_port=16484"/>
+
+  <!-- Secrets come from the container environment, never from this file.
+       env-set syntax is `var=$ENV_NAME`; the leading `$` is required (switch_xml.c
+       preprocess_env_set silently ignores the value without it). An unset env var leaves
+       the variable unset, so the entrypoint refuses to start when FS_ESL_PASSWORD is empty. -->
+  <X-PRE-PROCESS cmd="env-set" data="esl_password=$FS_ESL_PASSWORD"/>
+  <X-PRE-PROCESS cmd="env-set" data="azid_outbound_esl_target=$AZID_OUTBOUND_ESL_TARGET"/>
+
+  <!-- Vonage SIP trunk (PSTN for campaign calls; profile in sip_profiles/vonage-gateway.xml). Same rule as above: the
+       value comes from the container environment only. Each variable has an empty default first, and the host has the
+       unroutable sentinel, so with VONAGE_SIP_DOMAIN unset the gateway has no reachable host and places no call. -->
+  <X-PRE-PROCESS cmd="set" data="vonage_sip_domain=unconfigured.invalid"/>
+  <X-PRE-PROCESS cmd="set" data="vonage_sip_username="/>
+  <X-PRE-PROCESS cmd="set" data="vonage_sip_password="/>
+  <X-PRE-PROCESS cmd="env-set" data="vonage_sip_domain=$VONAGE_SIP_DOMAIN"/>
+  <X-PRE-PROCESS cmd="env-set" data="vonage_sip_username=$VONAGE_SIP_USERNAME"/>
+  <X-PRE-PROCESS cmd="env-set" data="vonage_sip_password=$VONAGE_SIP_PASSWORD"/>
+
+  <!-- Telnyx SIP trunk (default PSTN gateway for campaign calls; profile in sip_profiles/telnyx-gateway.xml). Same rule as
+       Vonage: the value comes from the container environment only. Empty defaults first, and the unroutable sentinel as the
+       host, so with TELNYX_SIP_HOST unset the gateway has no reachable host and places no call. -->
+  <X-PRE-PROCESS cmd="set" data="telnyx_sip_host=unconfigured.invalid"/>
+  <X-PRE-PROCESS cmd="set" data="telnyx_sip_username="/>
+  <X-PRE-PROCESS cmd="set" data="telnyx_sip_password="/>
+  <X-PRE-PROCESS cmd="env-set" data="telnyx_sip_host=$TELNYX_SIP_HOST"/>
+  <X-PRE-PROCESS cmd="env-set" data="telnyx_sip_username=$TELNYX_SIP_USERNAME"/>
+  <X-PRE-PROCESS cmd="env-set" data="telnyx_sip_password=$TELNYX_SIP_PASSWORD"/>
+</include>

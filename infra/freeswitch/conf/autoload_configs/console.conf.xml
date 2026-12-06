@@ -1,0 +1,10 @@
+<configuration name="console.conf" description="Console Logger">
+  <mappings>
+    <map name="all" value="console,debug,info,notice,warning,err,crit,alert"/>
+  </mappings>
+  <settings>
+    <param name="colorize" value="false"/>
+    <!-- stdout (docker compose logs). NOTICE carries the AZID_STATS hangup-hook line (spec 20 §15). -->
+    <param name="loglevel" value="notice"/>
+  </settings>
+</configuration>

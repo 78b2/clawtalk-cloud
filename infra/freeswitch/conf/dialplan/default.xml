@@ -1,0 +1,106 @@
+<!--
+  Sprint 3 dialplan (spec 21 §8).
+  azid_context is the only place ${sip_h_X-AZ-Tenant} is read; tenant_extension bridges via ${azid_tenant_slug}.
+  Every media-bearing / catch-all extension sets media_timeout and absolute_codec_string.
+
+  AZID_STATS hook (verified 2026-11-24): the action data is expanded twice before it is stored
+  (execute + `set`), so the RTP counters are escaped as `\\\${...}`. They then expand only when the
+  hook runs at hangup, after FS has filled the rtp_audio_* stats. ${uuid} is expanded at set time on purpose.
+-->
+<include>
+  <context name="azidtalk_routing">
+    <!-- D20 (spec 21 §8): promote Kamailio's verified X-AZ-Tenant header once into exported channel vars. -->
+    <extension name="azid_context" continue="true">
+      <condition field="${sip_h_X-AZ-Tenant}" expression="^([a-z0-9]{3,20})$">
+        <action application="export" data="azid_tenant_slug=$1" inline="true"/>
+        <action application="export" data="azid_call_id=${uuid}" inline="true"/>
+      </condition>
+    </extension>
+
+    <extension name="azid_caller" continue="true">
+      <condition field="${azid_tenant_slug}|${sip_from_user}" expression="^([a-z0-9]{3,20})\|(\1-[0-9]{3,6})$">
+        <action application="set" data="azid_sip_user=$2" inline="true"/>
+        <!-- M2: browser calls present only the authenticated SIP user (Kamailio-bound From user) as caller ID on
+             every outgoing leg; PAI / RPID / PPI from the browser are also stripped at Kamailio. -->
+        <action application="export" data="effective_caller_id_number=$2" inline="true"/>
+        <action application="export" data="effective_caller_id_name=$2" inline="true"/>
+        <!-- One user must not be able to hold every channel: 4 calls at once (a call, a consult, and headroom), and
+             no call outlives 4 h. -->
+        <action application="limit" data="hash azid_user $2 4 !USER_BUSY"/>
+        <action application="sched_hangup" data="+14400 ALLOTTED_TIMEOUT"/>
+      </condition>
+    </extension>
+
+    <!-- First: no extension below, DIDs included, may run without a verified tenant. -->
+    <extension name="azid_no_tenant">
+      <condition field="${azid_tenant_slug}" expression="^$">
+        <action application="hangup" data="CALL_REJECTED"/>
+      </condition>
+    </extension>
+
+    <!-- Sprint 5 inbound DID routing via Outbound ESL (:8040): matches PSTN E.164 DIDs (7-15 digits) or 90xx dev DIDs. -->
+    <extension name="inbound_did">
+      <condition field="destination_number" expression="^(\+?[0-9]{7,15}|90[0-9]{2})$">
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="media_hold_timeout=1800000"/>
+        <action application="set" data="absolute_codec_string=OPUS@48000h@20i,PCMU"/>
+        <action application="export" data="hold_music=tone_stream://%(800,200,440);loops=-1" inline="true"/>
+        <!-- Per tenant, so one tenant cannot use up the routing sockets of the others. -->
+        <action application="limit" data="hash azid_did ${azid_tenant_slug} 50 !USER_BUSY"/>
+        <action application="set" data="azid_dialed_number=$1"/>
+        <action application="socket" data="$${azid_outbound_esl_target} async full"/>
+      </condition>
+    </extension>
+
+    <extension name="test_echo_9196">
+      <condition field="destination_number" expression="^9196$">
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="absolute_codec_string=OPUS@48000h@20i,PCMU"/>
+        <action application="answer"/>
+        <action application="set" data="api_hangup_hook=log NOTICE AZID_STATS ${uuid} in=\\\${rtp_audio_in_media_packet_count} out=\\\${rtp_audio_out_media_packet_count}"/>
+        <action application="echo"/>
+      </condition>
+    </extension>
+
+    <extension name="test_tone_9197">
+      <condition field="destination_number" expression="^9197$">
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="absolute_codec_string=OPUS@48000h@20i,PCMU"/>
+        <action application="answer"/>
+        <action application="set" data="api_hangup_hook=log NOTICE AZID_STATS ${uuid} in=\\\${rtp_audio_in_media_packet_count} out=\\\${rtp_audio_out_media_packet_count}"/>
+        <action application="playback" data="tone_stream://%(1000,0,1000);loops=-1"/>
+      </condition>
+    </extension>
+
+    <extension name="test_moh_9195">
+      <condition field="destination_number" expression="^9195$">
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="absolute_codec_string=OPUS@48000h@20i,PCMU"/>
+        <action application="answer"/>
+        <action application="playback" data="local_stream://moh"/>
+      </condition>
+    </extension>
+
+    <!-- Agent-to-agent: tenant comes from exported azid_tenant_slug channel var (never raw SIP header). -->
+    <extension name="tenant_extension">
+      <condition field="${azid_tenant_slug}" expression="^[a-z0-9]{3,20}$"/>
+      <condition field="destination_number" expression="^([0-9]{3,6})$">
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="media_hold_timeout=1800000"/>
+        <action application="export" data="hold_music=tone_stream://%(800,200,440);loops=-1" inline="true"/>
+        <action application="set" data="absolute_codec_string=OPUS@48000h@20i,PCMU"/>
+        <action application="set" data="hangup_after_bridge=true"/>
+        <action application="set" data="call_timeout=30"/>
+        <action application="bridge" data="[azid_sip_user=${azid_tenant_slug}-$1]sofia/internal/${azid_tenant_slug}-$1@azidtalk.local;fs_path=sip:10.0.10.10:5060"/>
+      </condition>
+    </extension>
+
+    <extension name="unallocated">
+      <condition field="destination_number" expression="^.*$">
+        <action application="set" data="media_timeout=20000"/>
+        <action application="set" data="absolute_codec_string=OPUS@48000h@20i,PCMU"/>
+        <action application="hangup" data="UNALLOCATED_NUMBER"/>
+      </condition>
+    </extension>
+  </context>
+</include>

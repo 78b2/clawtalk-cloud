@@ -1,0 +1,2 @@
+# Playwright traces, videos and the HTML report (may hold per-run ephemeral credentials).
+.output/

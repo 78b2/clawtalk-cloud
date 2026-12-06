@@ -1,0 +1,12 @@
+<!-- mod_local_stream refuses to load unless at least one <directory> is defined.
+     Sprint 1 ships the `moh` stream on an empty directory created by the image;
+     hold-music files arrive with the sprint that uses local_stream://moh. -->
+<configuration name="local_stream.conf" description="stream files from local dir">
+  <directory name="moh" path="$${sounds_dir}/music">
+    <param name="rate" value="8000"/>
+    <param name="shuffle" value="true"/>
+    <param name="channels" value="1"/>
+    <param name="interval" value="20"/>
+    <param name="timer-name" value="soft"/>
+  </directory>
+</configuration>

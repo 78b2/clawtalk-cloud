@@ -1,0 +1,301 @@
+# AZID TALK stack, base file (spec 19 §4). Prod-like: publishes NO data or ESL ports to the host.
+# Dev: `pnpm env:init`, then `pnpm infra:up`. `.env` sets COMPOSE_FILE=compose.yaml:compose.dev.yaml, so plain
+# `docker compose` also loads compose.dev.yaml, which adds the 127.0.0.1-only publishes for host-side dev.
+# Base only (CI infra-smoke, isolation checks): `docker compose -f compose.yaml ...`.
+#
+# - Every image is pinned by tag AND multi-arch index digest (`docker buildx imagetools inspect`).
+# - Every secret is a required (":?") variable, filled into `.env` by scripts/gen-env.mjs.
+# - Why no publishes here: on Docker 29 a port published to the host is reachable from every other bridge
+#   network (the per-bridge DOCKER chain ACCEPTs it before the isolation DROP). Unpublished ports are isolated.
+# - Kamailio and FreeSWITCH have no route to Postgres: they are not on the `data` network.
+# - Hardening: every service runs non-root with `no-new-privileges` and `cap_drop: [ALL]`. The only cap_adds:
+#   NET_BIND_SERVICE on coturn (file capability on turnserver, and TURN-TLS on 443) and CHOWN on the one-shot
+#   garage-volumes job. No host networking, no privileged containers.
+# - Postgres init scripts only run on an empty volume: re-initialise with `docker compose down -v`.
+
+networks:
+  # Not `internal: true`: Docker Desktop cannot publish ports from internal networks (needed by compose.dev.yaml).
+  edge:
+    ipam:
+      config:
+        - subnet: 10.0.20.0/24
+  voice:
+    ipam:
+      config:
+        - subnet: 10.0.10.0/24
+  data:
+    ipam:
+      config:
+        - subnet: 10.0.30.0/24
+
+volumes:
+  pg-data:
+  redis-data:
+  ch-data:
+  garage-meta:
+  garage-data:
+
+services:
+  postgres:
+    image: postgres:18.7-trixie@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    restart: unless-stopped
+    # Runs as the image's postgres user from the start (no gosu step), so it needs no capabilities.
+    # A fresh pg-data volume inherits the image's postgres-owned /var/lib/postgresql.
+    user: postgres
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      # Read by infra/postgres/init/01-roles.sh (passed to psql via -v).
+      AZID_OWNER_PASSWORD: ${AZID_OWNER_PASSWORD:?AZID_OWNER_PASSWORD is required}
+      AZID_APP_PASSWORD: ${AZID_APP_PASSWORD:?AZID_APP_PASSWORD is required}
+    volumes:
+      # PG 18 images keep PGDATA in a versioned subdirectory of /var/lib/postgresql.
+      - pg-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      data: {}
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'azidtalk']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    restart: unless-stopped
+    # Runs as the image's redis user (no su-exec step); /data in the image is redis-owned.
+    user: redis
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    # Spec 20 D8: infra/redis/entrypoint.sh writes /run/azid/users.acl (#sha256 hashes only) from the two
+    # passwords, unsets them and execs `redis-server --aclfile ... --appendonly yes`. Nothing secret in argv.
+    #   default  = Kamailio's read-only user (~revoked:* -@all +get +ping, spec 21 D3); ndb_redis can only `AUTH <pw>`.
+    #   azid_api = the API (REDIS_URL). Unauthenticated clients get NOAUTH.
+    entrypoint: ['/bin/sh', '/usr/local/bin/azid-redis-entrypoint.sh']
+    # uid 999 = the image's redis user (`id redis`), so the non-root entrypoint can write the ACL file.
+    tmpfs:
+      - /run/azid:mode=0700,uid=999,gid=1000
+    environment:
+      REDIS_API_PASSWORD: ${REDIS_API_PASSWORD:?REDIS_API_PASSWORD is required}
+      REDIS_KAMAILIO_PASSWORD: ${REDIS_KAMAILIO_PASSWORD:?REDIS_KAMAILIO_PASSWORD is required}
+    volumes:
+      - redis-data:/data
+      - ./infra/redis/entrypoint.sh:/usr/local/bin/azid-redis-entrypoint.sh:ro
+    networks:
+      data: {}
+      voice:
+        ipv4_address: 10.0.10.40
+    healthcheck:
+      # The healthcheck exec sees the container env (the entrypoint only unset it in redis-server's process).
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$${REDIS_API_PASSWORD}" redis-cli -h 127.0.0.1 --user azid_api --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.69.4@sha256:7b3e407d2ca6f7ce9461905ae5dad5ce6c123987665f385968d5d4bae82109ab
+    restart: unless-stopped
+    # Runs as the image's clickhouse user (uid 101). The entrypoint skips its chown step when not root;
+    # /etc/clickhouse-server and /var/lib/clickhouse are writable by that user in the image.
+    user: '101:101'
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-azidtalk}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-azid}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD is required}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: '0'
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - ch-data:/var/lib/clickhouse
+    networks:
+      data: {}
+    healthcheck:
+      test: ['CMD-SHELL', 'clickhouse-client --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" -q ''SELECT 1''']
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  # One-shot: hands the garage volumes to uid 10001 so garage itself can run non-root. The garage image is
+  # FROM scratch (no shell, no chown, no /var/lib/garage), so a fresh named volume is root-owned.
+  # Reuses the already-pinned redis image for busybox `chown`. Only cap: CHOWN (root without it cannot chown).
+  garage-volumes:
+    image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    restart: 'no'
+    user: '0:0'
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    network_mode: none
+    entrypoint: ['chown', '10001:10001', '/var/lib/garage/meta', '/var/lib/garage/data']
+    volumes:
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    x-no-healthcheck-reason: 'One-shot volume ownership job; exits 0 and garage waits for service_completed_successfully.'
+
+  garage:
+    image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+    restart: unless-stopped
+    depends_on:
+      garage-volumes:
+        condition: service_completed_successfully
+    # Non-root (no user in a FROM scratch image, so numeric); volumes are chowned by garage-volumes.
+    user: '10001:10001'
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    # Single node with a default key and bucket created from the GARAGE_DEFAULT_* env (no bucket/key init job).
+    command: ['/garage', 'server', '--single-node', '--default-bucket']
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is required}
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY:?GARAGE_DEFAULT_ACCESS_KEY is required}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:?GARAGE_DEFAULT_SECRET_KEY is required}
+      GARAGE_DEFAULT_BUCKET: ${GARAGE_DEFAULT_BUCKET:-azidtalk-recordings}
+    volumes:
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    networks:
+      data: {}
+    healthcheck:
+      # The image is FROM scratch (no shell), so exec form only.
+      test: ['CMD', '/garage', 'status']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  kamailio:
+    image: ghcr.io/kamailio/kamailio:6.1.5-trixie@sha256:db631496c3d801f7a4471a859f06032de760b3b53555ad3ff27ccd1bb7e12385
+    restart: unless-stopped
+    # Non-root: the image's kamailio user owns /run/kamailio (ctl socket for kamcmd). SIP 5060 and WSS 7443
+    # are both > 1024, so no capabilities (no NET_BIND_SERVICE).
+    user: 'kamailio:kamailio'
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    # Runs `exec kamailio -DD -E -f /etc/kamailio/kamailio.cfg "$@"`; compose.dev.yaml adds the dev-only define.
+    entrypoint: ['/bin/sh', '/etc/kamailio/entrypoint.sh']
+    # Read by kamailio.cfg via #!defenvs (never argv, L4).
+    environment:
+      KAMAILIO_AUTH_SECRET: ${KAMAILIO_AUTH_SECRET:?KAMAILIO_AUTH_SECRET is required}
+      # Empty/unset PREV falls back to the current secret (no rotation in progress).
+      KAMAILIO_AUTH_SECRET_PREV: ${KAMAILIO_AUTH_SECRET_PREV:-${KAMAILIO_AUTH_SECRET:?KAMAILIO_AUTH_SECRET is required}}
+      KAMAILIO_SIP_DOMAIN: azidtalk.local
+      KAMAILIO_WS_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+      # ndb_redis has no username support: `pass=` authenticates as Redis `default` (read-only ACL, D8).
+      KAMAILIO_REDIS_SERVER: name=revoke;addr=10.0.10.40;port=6379;pass=${REDIS_KAMAILIO_PASSWORD:?REDIS_KAMAILIO_PASSWORD is required}
+    volumes:
+      - ./infra/kamailio/entrypoint.sh:/etc/kamailio/entrypoint.sh:ro
+      - ./infra/kamailio/kamailio.cfg:/etc/kamailio/kamailio.cfg:ro
+      - ./infra/kamailio/routes:/etc/kamailio/routes:ro
+      - ./infra/kamailio/tls.cfg:/etc/kamailio/tls.cfg:ro
+      - ./infra/kamailio/dispatcher.list:/etc/kamailio/dispatcher.list:ro
+      - ./infra/certs/dev:/etc/kamailio/certs:ro
+    networks:
+      # gw_priority: edge is Kamailio's default gateway (its public side). It does NOT decide where Docker Desktop
+      # forwards the dev-published 7443: that target IP is picked at random per container start (verified
+      # 2026-11-26). So kamailio.cfg, in dev mode only (the dev define), also listens for TLS 7443 on 10.0.10.10.
+      edge:
+        ipv4_address: 10.0.20.10
+        gw_priority: 100
+      voice:
+        ipv4_address: 10.0.10.10
+    healthcheck:
+      test: ['CMD', 'kamcmd', 'core.uptime']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  rtpengine:
+    image: azidtalk/rtpengine:mr13.5.1.32
+    build:
+      context: ./infra/rtpengine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Userspace only (no kernel module) and non-root in the image, so no capabilities. Flags/ports live in the
+    # image (infra/rtpengine): --table=-1 --listen-ng=10.0.10.20:22222 --listen-cli=127.0.0.1:9900, RTP 30000-30100.
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    networks:
+      edge:
+        ipv4_address: 10.0.20.20
+      voice:
+        ipv4_address: 10.0.10.20
+    healthcheck:
+      test: ['CMD', 'rtpengine-ctl', '-ip', '127.0.0.1', '-port', '9900', 'list', 'totals']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  coturn:
+    image: coturn/coturn:4.19.2-r0@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+    restart: unless-stopped
+    # The image already runs as nobody:nogroup. Its /usr/bin/turnserver carries a file capability
+    # (cap_net_bind_service+ep), and the kernel refuses to exec a binary whose file caps exceed the
+    # bounding set ("Operation not permitted"), so NET_BIND_SERVICE must stay in it. 3478 does not need it.
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    # TLS on 443 (spec 20 §4) is < 1024, so NET_BIND_SERVICE is needed for that too.
+    # Static hardening (use-auth-secret, TLS 1.2+, denied private ranges, allowed-peer-ip=10.0.20.20 only)
+    # lives in infra/coturn/turnserver.conf. Spec 20 D9: infra/coturn/entrypoint.sh appends
+    # `static-auth-secret=` into a 0600 file on the /run/azid tmpfs, unsets the env and execs `turnserver -c`.
+    entrypoint: ['/bin/sh', '/etc/coturn/entrypoint.sh']
+    # uid/gid 65534 = the image's nobody:nogroup.
+    tmpfs:
+      - /run/azid:mode=0700,uid=65534,gid=65534
+    environment:
+      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:?TURN_AUTH_SECRET is required}
+      TURN_REALM: ${TURN_REALM:?TURN_REALM is required}
+    volumes:
+      - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - ./infra/coturn/entrypoint.sh:/etc/coturn/entrypoint.sh:ro
+      - ./infra/certs/dev:/etc/coturn/certs:ro
+    networks:
+      edge:
+        ipv4_address: 10.0.20.30
+    healthcheck:
+      test: ['CMD', 'turnutils_stunclient', '-p', '3478', '127.0.0.1']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  freeswitch:
+    image: azidtalk/freeswitch:1.11.4
+    build:
+      context: ./infra/freeswitch
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Non-root in the image (uid 499); SIP, ESL and RTP ports are all > 1024, so no capabilities.
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    environment:
+      FS_ESL_PASSWORD: ${FS_ESL_PASSWORD:?FS_ESL_PASSWORD is required}
+      AZID_OUTBOUND_ESL_TARGET: ${AZID_OUTBOUND_ESL_TARGET:-api:8040}
+      # Telnyx SIP trunk. The password is required like every secret; the host and user are optional (unset keeps the trunk disabled).
+      TELNYX_SIP_HOST: ${TELNYX_SIP_HOST:-sip.telnyx.com}
+      TELNYX_SIP_USERNAME: ${TELNYX_SIP_USERNAME:-}
+      TELNYX_SIP_PASSWORD: ${TELNYX_SIP_PASSWORD:?TELNYX_SIP_PASSWORD is required}
+    # Nothing published here. compose.dev.yaml publishes ESL on 127.0.0.1:8021 for the host-side API.
+    # RTP (16384-16484) stays on the voice network.
+    volumes:
+      - ./infra/freeswitch/conf:/etc/freeswitch:ro
+    networks:
+      voice:
+        ipv4_address: 10.0.10.11
+    healthcheck:
+      # No -p (L2, D11): fs_cli reads the 0600 $HOME/.fs_cli_conf written by the image entrypoint.
+      test: ['CMD-SHELL', 'fs_cli -x status | grep -q UP']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 60s

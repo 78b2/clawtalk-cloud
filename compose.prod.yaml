@@ -1,0 +1,238 @@
+# AZID TALK production overlay (Sprint 12). Load it ON TOP of the base file, and never together with the dev overlay
+# (its 127.0.0.1 publishes):
+#   docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --wait
+# Preflight: node scripts/prod-check.mjs --file .env.prod  (template: infra/prod/env.prod.example).
+#
+# - The only host ports are Caddy's 80 and 443 (automatic TLS for PUBLIC_DOMAIN and api.PUBLIC_DOMAIN).
+#   Everything else stays on the internal networks, exactly as in the base file (ADR-0004).
+# - Secrets live only in the env file, which is passed by path (env_file) or read by compose interpolation.
+#   Nothing secret is written in this file or baked into an image. web and caddy get only the values they need.
+# - Overlay-only values are pinned here (NODE_ENV, AUTH_COOKIE_SECURE, DEV_CREDENTIALS_ENABLED, TRUST_PROXY_HOPS).
+# - Not yet solved: browser SIP over WSS (kamailio 7443) and TURN (coturn 3478/443) need public ports. This overlay
+#   does not publish them, so softphone calls from the internet need a follow-up decision. See note 35.
+#
+# Resource limits and json-file log rotation are set on every service. Read-only root filesystems are set where the
+# service's writable paths are known (api, web, caddy). The other services keep their base-file hardening.
+
+x-json-logging: &json-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+networks:
+  # Not internal: Caddy publishes 80/443 here. Carries only the public edge: caddy, web, api.
+  front:
+    ipam:
+      config:
+        - subnet: 10.0.40.0/24
+
+volumes:
+  caddy-data:
+  caddy-config:
+  web-cache:
+
+services:
+  # ---- Public edge and applications -------------------------------------------------------------------------------
+  caddy:
+    # Pinned by tag and by the resolved multi-arch index digest (2026-12-04). Caddy runs as root inside its
+    # container with every capability dropped except NET_BIND_SERVICE (ports 80 and 443). Writable paths: /data, /config
+    # (named volumes, XDG env set by the image) and /tmp (tmpfs).
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?PUBLIC_DOMAIN is required}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./infra/prod/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [front]
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      # Answered by the `:8080` site in infra/prod/Caddyfile (internal only, never published).
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/caddy-health']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    logging: *json-logging
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: azidtalk/api:${AZID_IMAGE_TAG:-prod}
+    restart: unless-stopped
+    # Runs as the image's non-root `node` user (apps/api/Dockerfile). Nothing writes outside /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    # Secrets (JWT, database and Redis URLs, ESL and edge secrets) come from the env file, never from this file.
+    env_file: ${AZID_ENV_FILE:-./.env.prod}
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+      WEB_ORIGIN: https://${PUBLIC_DOMAIN:?PUBLIC_DOMAIN is required}
+      AUTH_COOKIE_SECURE: 'true'
+      DEV_CREDENTIALS_ENABLED: 'false'
+      # One hop: Caddy is the only proxy in front of the API.
+      TRUST_PROXY_HOPS: '1'
+    expose: ['4000']
+    # front: Caddy. data: PostgreSQL and Redis. voice: FreeSWITCH (ESL and the outbound ESL server on :8040).
+    networks: [front, data, voice]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 768M
+    logging: *json-logging
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Next inlines NEXT_PUBLIC_* at build time (apps/web/next.config.ts), so the browser's API origin is a build argument.
+        NEXT_PUBLIC_API_URL: https://api.${PUBLIC_DOMAIN:?PUBLIC_DOMAIN is required}
+    image: azidtalk/web:${AZID_IMAGE_TAG:-prod}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      # Next's runtime cache. A named volume copies the image's ownership (the node user), unlike a tmpfs.
+      - web-cache:/app/apps/web/.next/cache
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      NEXT_PUBLIC_API_URL: https://api.${PUBLIC_DOMAIN:?PUBLIC_DOMAIN is required}
+      NEXT_PUBLIC_AZID_DEV_TOOLS: ''
+      SIP_WSS_URL: ${SIP_WSS_URL:?SIP_WSS_URL is required}
+    expose: ['3000']
+    networks: [front]
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *json-logging
+
+  # ---- Base services: resource limits and log rotation only (their hardening stays in compose.yaml) ----------------
+  postgres:
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
+    logging: *json-logging
+
+  redis:
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *json-logging
+
+  clickhouse:
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+    logging: *json-logging
+
+  garage-volumes:
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 64M
+    logging: *json-logging
+
+  garage:
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *json-logging
+
+  kamailio:
+    # The TLS certificate and key come from the host directory TLS_CERT_DIR (Let's Encrypt, mounted read-only), not
+    # from infra/certs/dev. The file names are the ones tls.cfg reads (dev.crt and dev.key).
+    volumes:
+      - ${TLS_CERT_DIR:?TLS_CERT_DIR is required}:/etc/kamailio/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *json-logging
+
+  rtpengine:
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *json-logging
+
+  coturn:
+    # Same host directory as kamailio (turnserver.conf reads dev.crt and dev.key from /etc/coturn/certs).
+    volumes:
+      - ${TLS_CERT_DIR:?TLS_CERT_DIR is required}:/etc/coturn/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *json-logging
+
+  freeswitch:
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
+    logging: *json-logging

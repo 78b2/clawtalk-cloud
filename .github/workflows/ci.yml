@@ -1,0 +1,435 @@
+# AZID TALK CI (spec 19 §7).
+# Every third-party action is pinned to a full commit SHA (resolved with `git ls-remote`, annotated tags
+# dereferenced with ^{}); the trailing comment is the tag it was resolved from. Bump SHA and comment together.
+name: CI
+
+on:
+  pull_request:
+    # `labeled` lets adding the `run-smoke` label start the prod-drill job (Sprint 12).
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  schedule:
+    # Nightly, 02:17 UTC (off the hour to dodge the scheduler rush). Also runs infra-smoke.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '26.13.1'
+  TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No `version:` input, so pnpm comes from `packageManager` in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run lint
+      - run: pnpm exec prettier --check .
+
+  typecheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run typecheck
+
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run test:unit
+      # L-g (spec 21 §11.4): the trace redactor, on a synthetic trace.
+      - run: node --test tests/e2e/support/redact-traces.test.mjs
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate .env (fresh CSPRNG secrets per run)
+        run: node scripts/gen-env.mjs
+      - name: Export .env to the job environment, masking secrets
+        shell: bash
+        run: |
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in ''|\#*) continue ;; esac
+            key=${line%%=*}
+            val=${line#*=}
+            case "$key" in *PASSWORD*|*SECRET*|*KEY*|*TOKEN*|*_URL) [ -n "$val" ] && echo "::add-mask::$val" ;; esac
+            echo "$key=$val" >> "$GITHUB_ENV"
+          done < .env
+      # Tests run on the host, so Postgres and Redis need the dev override's 127.0.0.1 publishes.
+      - run: docker compose -f compose.yaml -f compose.dev.yaml up -d --wait postgres redis
+      - name: db:roles (ensure azid_lookup exists)
+        run: pnpm db:roles
+      - name: prisma migrate deploy (azidtalk_test, owner role)
+        working-directory: apps/api
+        env:
+          DATABASE_MIGRATE_URL: ${{ env.TEST_DATABASE_MIGRATE_URL }}
+        run: pnpm exec prisma migrate deploy
+      # Drift gate: the freshly migrated DB must match schema.prisma (exit 2 = drift).
+      # Diffs the deployed datasource rather than `--from-migrations`, because Prisma 7 needs a
+      # shadow DB configured in prisma.config.ts for that, and the deployed DB already is the migrations' result.
+      - name: prisma migrate diff (migrations vs schema)
+        working-directory: apps/api
+        env:
+          DATABASE_MIGRATE_URL: ${{ env.TEST_DATABASE_MIGRATE_URL }}
+        run: pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - run: pnpm turbo run test:int
+      - name: Postgres and Redis logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.dev.yaml logs --no-color postgres redis
+      - name: Tear down
+        if: always()
+        run: docker compose -f compose.yaml -f compose.dev.yaml down -v
+
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          tags: azidtalk/api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      # L-f: the flag is fed as a hostile build-arg on purpose. The Dockerfile has no such ARG and pins the ENV to "",
+      # so the image must come out clean anyway; the check below proves it.
+      - name: Build web image (hostile NEXT_PUBLIC_AZID_DEV_TOOLS=1 build-arg)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: azidtalk/web:ci
+          build-args: |
+            NEXT_PUBLIC_AZID_DEV_TOOLS=1
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      # Spec 21 §11.4 L-f: verify the built production image never includes dev tools (/dev/call 404, no flag in standalone output).
+      - name: Verify web image excludes dev tools (L-f)
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm azidtalk/web:ci node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            function walk(d) {
+              for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                const p = path.join(d, e.name);
+                if (e.isDirectory()) walk(p);
+                else if (/\.(js|mjs|cjs|json|html|rsc)$/.test(e.name)) {
+                  const s = fs.readFileSync(p, "utf8");
+                  if (/NEXT_PUBLIC_AZID_DEV_TOOLS["'\'': ]+1\b/.test(s)) {
+                    console.error("L-f violation: found dev tools flag=1 in", p);
+                    process.exit(1);
+                  }
+                }
+              }
+            }
+            walk("/app/apps/web/.next");
+          '
+          cid=$(docker run -d --rm -p 127.0.0.1:3100:3000 \
+            -e NEXT_PUBLIC_API_URL=http://localhost:4000 \
+            -e SIP_WSS_URL=wss://localhost:7443 \
+            azidtalk/web:ci)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/login || true)
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          [ "$code" = "200" ] || { echo "Expected GET /login 200, got $code"; docker logs "$cid"; exit 1; }
+          dev_code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/dev/call || true)
+          [ "$dev_code" = "404" ] || { echo "L-f violation: expected GET /dev/call 404, got $dev_code"; exit 1; }
+
+  # Decides whether infra-smoke runs: always on schedule/dispatch, otherwise only when infra/** or a compose file changed.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          case "$EVENT_NAME" in
+            schedule|workflow_dispatch) echo "infra=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            pull_request) base="$PR_BASE_SHA" ;;
+            *) base="$PUSH_BEFORE_SHA" ;;
+          esac
+          # New branch or unknown base: be safe and run the smoke suite.
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$base" "$GITHUB_SHA" | grep -qE '^(infra/|compose(\.dev)?\.yaml$)'; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "infra=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  infra-smoke:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-24.04
+    # The first FreeSWITCH source build takes a few minutes on a warm machine (about 2.5 min on 12 cores), longer cold on CI; the GHA cache makes later runs much faster.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: pnpm install --frozen-lockfile
+      - name: Generate .env (fresh CSPRNG secrets per run)
+        run: node scripts/gen-env.mjs
+      # Same mask-and-export as the integration job. Then COMPOSE_FILE is pinned to the base file: the job env
+      # beats `.env`, so every `docker compose` here (including the smoke suite's) runs prod-like, no publishes.
+      - name: Export .env to the job environment, masking secrets (base compose file only)
+        shell: bash
+        run: |
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in ''|\#*) continue ;; esac
+            key=${line%%=*}
+            val=${line#*=}
+            case "$key" in *PASSWORD*|*SECRET*|*KEY*|*TOKEN*|*_URL) [ -n "$val" ] && echo "::add-mask::$val" ;; esac
+            echo "$key=$val" >> "$GITHUB_ENV"
+          done < .env
+          echo "COMPOSE_FILE=compose.yaml" >> "$GITHUB_ENV"
+      - name: Build the compose images (bake)
+        run: >-
+          docker buildx bake -f compose.yaml --load
+          --set '*.cache-from=type=gha,scope=infra'
+          --set '*.cache-to=type=gha,mode=max,scope=infra'
+      - run: docker compose -f compose.yaml up -d --wait
+      # CI=true is set by the runner, so the smoke suite fails instead of skipping when Docker is missing.
+      - run: pnpm turbo run test:smoke
+      - name: Compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f compose.yaml ps -a
+          docker compose -f compose.yaml logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose -f compose.yaml down -v
+
+  # Spec 20 §10.4: Playwright E2E (Chromium, fake media) against the full stack. Runs the dev overlay because
+  # the browser on the runner needs the 127.0.0.1 publishes (Kamailio WSS 7443, coturn 3478/5349, Postgres, Redis).
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: pnpm install --frozen-lockfile
+      - name: Generate .env (fresh CSPRNG secrets per run)
+        run: node scripts/gen-env.mjs
+      # Same mask-and-export as the other jobs, then the dev overlay (the browser runs on the host).
+      - name: Export .env to the job environment, masking secrets (base + dev overlay)
+        shell: bash
+        run: |
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in ''|\#*) continue ;; esac
+            key=${line%%=*}
+            val=${line#*=}
+            case "$key" in *PASSWORD*|*SECRET*|*KEY*|*TOKEN*|*_URL) [ -n "$val" ] && echo "::add-mask::$val" ;; esac
+            echo "$key=$val" >> "$GITHUB_ENV"
+          done < .env
+          echo "COMPOSE_FILE=compose.yaml:compose.dev.yaml" >> "$GITHUB_ENV"
+          echo "COMPOSE_PATH_SEPARATOR=:" >> "$GITHUB_ENV"
+      # Dev TLS for Kamailio WSS and coturn TURNS (D5). mkcert from Ubuntu's archive; if that fails, a
+      # self-signed cert with the same SANs. Playwright runs with ignoreHTTPSErrors + --ignore-certificate-errors in CI.
+      - name: Dev certificates (mkcert, self-signed fallback)
+        shell: bash
+        run: |
+          if sudo apt-get update -qq && sudo apt-get install -y -qq mkcert libnss3-tools && mkcert -install && pnpm certs:dev; then
+            echo "dev certs: mkcert"
+          else
+            echo "::warning::mkcert unavailable, falling back to a self-signed dev cert"
+            mkdir -p infra/certs/dev
+            openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
+              -keyout infra/certs/dev/dev.key -out infra/certs/dev/dev.crt \
+              -subj "/CN=localhost" \
+              -addext "subjectAltName=DNS:localhost,DNS:sip.azidtalk.local,IP:127.0.0.1,IP:::1"
+          fi
+          chmod 0644 infra/certs/dev/dev.key infra/certs/dev/dev.crt
+      - name: Build the compose images (bake)
+        run: >-
+          docker buildx bake -f compose.yaml --load
+          --set '*.cache-from=type=gha,scope=infra'
+          --set '*.cache-to=type=gha,mode=max,scope=infra'
+      - run: docker compose up -d --wait --wait-timeout 900
+      - name: db:roles (ensure azid_lookup exists)
+        run: pnpm db:roles
+      - name: prisma migrate deploy (dev database, owner role)
+        working-directory: apps/api
+        run: pnpm exec prisma migrate deploy
+      - run: pnpm --filter @azidtalk/repo-tests exec playwright install --with-deps chromium
+      # Playwright's webServers run the pre-flight (stack healthy + db:seed:dev with DEV_FIXTURE_PASSWORD from the job
+      # env), the four APIs (4000 = auth API at the E2E SIP TTL of 90 s) and the web servers. `test:e2e` holds the
+      # cross-process stack lock for the whole run.
+      - run: pnpm --filter @azidtalk/repo-tests test:e2e
+      # L-g (spec 21 §11.4): scrub credential-bearing bodies and drop .env/cert files before anything is uploaded.
+      # If redaction fails (or finds a leak it cannot remove), nothing is uploaded.
+      - name: Redact Playwright traces (L-g)
+        id: redact
+        if: failure()
+        run: node tests/e2e/support/redact-traces.mjs tests/e2e/.output
+      - name: Upload redacted Playwright traces on failure
+        if: failure() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: |
+            tests/e2e/.output/
+            !tests/e2e/.output/**/.env*
+            !tests/e2e/.output/**/*.key
+            !tests/e2e/.output/**/*.pem
+            !tests/e2e/.output/**/*.crt
+            !tests/e2e/.output/**/*.p12
+            !tests/e2e/.output/**/*.pfx
+          include-hidden-files: false
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Compose logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  # Sprint 12: compose.prod.yaml must validate on top of the base file. The env is generated per run, the placeholder
+  # domain values exist only in the job, and `config --quiet` prints nothing, so no value reaches the log.
+  prod-config:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Generate .env (fresh CSPRNG secrets per run)
+        run: node scripts/gen-env.mjs
+      - name: Validate compose.prod.yaml on top of the base file (no output)
+        shell: bash
+        run: |
+          set -euo pipefail
+          { cat .env; echo "PUBLIC_DOMAIN=example.com"; echo "ACME_EMAIL=ops@example.com"; echo "TLS_CERT_DIR=./infra/certs/dev"; } > ci-prod.env
+          AZID_ENV_FILE=./ci-prod.env docker compose --env-file ci-prod.env -f compose.yaml -f compose.prod.yaml config --quiet
+      - name: Remove the generated env files
+        if: always()
+        run: rm -f ci-prod.env .env
+
+  # Sprint 12 restore drill: dumps the base-file Postgres, restores the dump into a scratch database and checks a sentinel
+  # table. Runs on manual dispatch or on a pull request labelled `run-smoke`. Nothing is published.
+  prod-drill:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-smoke'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AZID_ENV_FILE: .env
+      AZID_COMPOSE_FILES: compose.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Generate .env (fresh CSPRNG secrets per run)
+        run: node scripts/gen-env.mjs
+      - name: Start Postgres (base file, nothing published)
+        run: docker compose -f compose.yaml up -d --wait postgres
+      - name: Sentinel row in the live database
+        run: docker compose -f compose.yaml exec -T postgres psql -U postgres -d azidtalk -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS restore_drill (id integer PRIMARY KEY); INSERT INTO restore_drill (id) VALUES (1) ON CONFLICT DO NOTHING;"
+      - name: Backup (custom format, verified with pg_restore --list)
+        env:
+          AZID_BACKUP_DIR: ${{ runner.temp }}/backups
+        run: |
+          set -euo pipefail
+          dump=$(node scripts/backup-postgres.mjs)
+          echo "DUMP=$dump" >> "$GITHUB_ENV"
+      - name: Restore into a scratch database, check the sentinel table and RLS, then drop it
+        run: node scripts/restore-postgres.mjs --file "$DUMP" --database azidtalk_restore_drill --expect-table restore_drill --drop-after
+      - name: Postgres logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml logs --no-color postgres
+      - name: Tear down
+        if: always()
+        run: docker compose -f compose.yaml down -v

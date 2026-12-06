@@ -1,0 +1,12 @@
+pnpm-lock.yaml
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+apps/api/src/generated/
+apps/api/prisma/migrations/
+next-env.d.ts
+
+AZID_TALK_VAULT/
+skills-lock.json

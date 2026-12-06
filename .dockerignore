@@ -1,0 +1,22 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+apps/api/src/generated
+
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+.git
+.github
+AZID_TALK_VAULT
+
+# Keep tests/package.json so the workspace still matches pnpm-lock.yaml inside the image.
+tests/**
+!tests/package.json

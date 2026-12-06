@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests
+
+# Every dependency is pinned exactly (spec 19 §3); `pnpm add` must not write ^ or ~.
+savePrefix: ''
+engineStrict: true
+
+# Only these packages may run install scripts. Anything else pnpm flags gets reviewed before it is added here.
+allowBuilds:
+  prisma: true
+  '@prisma/engines': true
+  '@swc/core': true
+minimumReleaseAgeExclude:
+  - ioredis@6.1.0

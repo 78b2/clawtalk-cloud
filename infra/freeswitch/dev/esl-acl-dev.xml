@@ -1,0 +1,3 @@
+<include>
+  <node type="allow" cidr="10.0.10.1/32"/>
+</include>

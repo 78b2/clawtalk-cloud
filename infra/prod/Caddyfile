@@ -1,0 +1,52 @@
+# AZID TALK production edge (Caddy 2, Sprint 12). Mounted read-only by compose.prod.yaml; LF line endings.
+#
+# Two DNS A (and AAAA) records must point at this host before the first start:
+#   PUBLIC_DOMAIN           -> the web app (Next.js)
+#   api.PUBLIC_DOMAIN       -> the API (NestJS, REST and the /realtime socket.io namespace)
+# Both names are in one domain, so the refresh cookie (SameSite=Strict, ADR-0008) stays same-site.
+# Certificates: Let's Encrypt, issued and renewed automatically (HTTP-01 on :80, TLS-ALPN on :443).
+
+{
+	email {$ACME_EMAIL}
+	# Nothing can reconfigure Caddy at runtime.
+	admin off
+	servers {
+		# HTTP/1.1 and HTTP/2 only. HTTP/3 needs UDP 443 published, and it is not.
+		protocols h1 h2
+	}
+}
+
+(security_headers) {
+	header {
+		# One year, and deliberately NO `preload` and NO `includeSubDomains`: preloading is a commitment this project has not made.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# The softphone needs the microphone on this origin only.
+		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Do not advertise the server software.
+		-Server
+	}
+}
+
+# The web app. Content-Security-Policy is set per request by apps/web (src/proxy.ts, with a nonce), so Caddy does not set one.
+{$PUBLIC_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# The API. WebSocket upgrades for /realtime pass through reverse_proxy without extra configuration.
+api.{$PUBLIC_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy api:4000
+}
+
+# Internal health endpoint for the container healthcheck. Not published, so only the container itself can reach it.
+:8080 {
+	respond /caddy-health 200
+	respond 404
+}

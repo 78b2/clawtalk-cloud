@@ -1,0 +1,16 @@
+<configuration name="acl.conf" description="Network Lists">
+  <network-lists>
+    <!-- ESL clients (L-j, D27): base file allows loopback only; dev gateway comes from esl_acl.d/dev.xml
+         which compose.dev.yaml overlays in dev mode. Nothing else on the voice network may open ESL. -->
+    <list name="esl_allowed" default="deny">
+      <X-PRE-PROCESS cmd="include" data="esl_acl.d/*.xml"/>
+      <node type="allow" cidr="127.0.0.0/8"/>
+      <node type="allow" cidr="::1/128"/>
+    </list>
+
+    <!-- SIP peers: only Kamailio on the voice network. -->
+    <list name="kamailio_nodes" default="deny">
+      <node type="allow" cidr="10.0.10.10/32"/>
+    </list>
+  </network-lists>
+</configuration>

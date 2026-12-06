@@ -1,0 +1,39 @@
+# AZID TALK dev override: host-side development only (the API and tests run on the host).
+# Loaded automatically through COMPOSE_FILE=compose.yaml:compose.dev.yaml in `.env` (see .env.example).
+# Never use it in prod or in CI's infra-smoke job.
+#
+# Adds ONLY 127.0.0.1 publishes. Caveat (Docker 29): every port published here is also reachable from the
+# other bridge networks (kamailio, freeswitch), so the network isolation of compose.yaml holds only without
+# this file.
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'
+  redis:
+    ports:
+      - '127.0.0.1:6379:6379'
+  clickhouse:
+    ports:
+      - '127.0.0.1:8123:8123'
+  garage:
+    ports:
+      - '127.0.0.1:3900:3900'
+  # WSS for the browser softphone. `-A DEV_NAT_EXEMPT` (D4): bans skip only the Docker Desktop edge gateway,
+  # since all host traffic arrives from 10.0.20.1. Dev only; the base file never defines it.
+  kamailio:
+    command: ['-A', 'DEV_NAT_EXEMPT']
+    ports:
+      - '127.0.0.1:7443:7443/tcp'
+  # TURN (D2: dev media is relay-only; the rtpengine RTP range is deliberately not published).
+  coturn:
+    ports:
+      - '127.0.0.1:3478:3478/tcp'
+      - '127.0.0.1:3478:3478/udp'
+      - '127.0.0.1:5349:443/tcp'
+  freeswitch:
+    # ESL. Host traffic arrives from the voice gateway 10.0.10.1, which esl-acl-dev.xml (mounted over the
+    # empty base include file) admits ONLY in dev mode (L-j).
+    ports:
+      - '127.0.0.1:8021:8021'
+    volumes:
+      - ./infra/freeswitch/dev/esl-acl-dev.xml:/etc/freeswitch/autoload_configs/esl_acl.d/dev.xml:ro

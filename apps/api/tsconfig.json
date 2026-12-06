@@ -1,0 +1,11 @@
+﻿{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@azidtalk/config/tsconfig.nest.json",
+  "compilerOptions": {
+    "rootDir": "${configDir}",
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts", "prisma.config.ts", "prisma/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

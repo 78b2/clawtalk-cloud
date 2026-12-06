@@ -1,0 +1,52 @@
+<!--
+  Internal profile: SIP from Kamailio only, on the voice network (10.0.10.11:5060).
+  No registrations, no auth on FreeSWITCH (Kamailio authenticates); only Kamailio's
+  address is accepted by ACL. Sprint 1 routes everything to an immediate hangup.
+-->
+<profile name="internal">
+  <gateways>
+  </gateways>
+
+  <domains>
+  </domains>
+
+  <settings>
+    <param name="sip-ip" value="$${bind_server_ip}"/>
+    <param name="sip-port" value="5060"/>
+    <param name="rtp-ip" value="$${bind_server_ip}"/>
+    <param name="ext-sip-ip" value="$${external_sip_ip}"/>
+    <param name="ext-rtp-ip" value="$${external_rtp_ip}"/>
+
+    <param name="inbound-codec-prefs" value="$${global_codec_prefs}"/>
+    <param name="outbound-codec-prefs" value="$${outbound_codec_prefs}"/>
+    <param name="inbound-codec-negotiation" value="generous"/>
+
+    <param name="dialplan" value="XML"/>
+    <param name="context" value="azidtalk_routing"/>
+
+    <param name="auth-calls" value="false"/>
+    <param name="apply-inbound-acl" value="kamailio_nodes"/>
+    <param name="accept-blind-reg" value="false"/>
+    <param name="accept-blind-auth" value="false"/>
+    <param name="disable-register" value="true"/>
+    <param name="manage-presence" value="false"/>
+
+    <param name="enable-timer" value="true"/>
+    <param name="session-timeout" value="1800"/>
+    <param name="dtmf-type" value="rfc2833"/>
+    <!-- Audible Music-on-Hold stream while a leg is placed on SIP hold (a=sendonly / a=inactive). -->
+    <param name="hold-music" value="tone_stream://%(800,200,440);loops=-1"/>
+    <!-- No CN: without comfort noise FS sends steady RTP and media_timeout is not masked by CNG. -->
+    <param name="suppress-cng" value="true"/>
+    <!-- Stock FS sets this explicitly; without it RTP runs timer-less ("Not using a timer") and the 5 s
+         blocking poll path stopped evaluating media_timeout after the first poll (verified 2026-11-24). -->
+    <param name="rtp-timer-name" value="soft"/>
+    <!-- The only media peer is rtpengine at the SDP address (trust-address), so no NAT auto-adjust.
+         With it on, FS "auto-changed" its RTCP peer to its own RTCP socket (10.0.10.11:<rtcp>), then received
+         its own 5 s RTCP forever; every received RTCP resets the media timer (switch_rtp.c rtp_common_read),
+         so media_timeout never fired after the browser vanished. -->
+    <param name="disable-rtp-auto-adjust" value="true"/>
+
+    <param name="user-agent-string" value="AZID TALK"/>
+  </settings>
+</profile>

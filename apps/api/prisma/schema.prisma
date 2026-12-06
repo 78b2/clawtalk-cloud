@@ -1,0 +1,874 @@
+// AZID TALK schema (Sprint 1: spec 19 §5.2; Sprint 3: spec 21 §4; vault 06_PostgreSQL_Schema).
+// Every tenant table carries `tenant_id` and is protected by ENABLE + FORCE RLS (see the `rls` and `sprint3_rls`
+// migrations). The pre-auth lookup functions and `lookup_read` policies (role azid_lookup) are in `sprint3_rls`.
+// RLS, CHECK constraints and grants are not expressible here: they live in hand-written migration SQL.
+// Drift rule (vault 06 §1.2): `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`
+// must report no difference against a database built by `migrate deploy`. Declared relations, indexes and referential
+// actions therefore mirror the migrations exactly, including their generated names. See scripts/check-schema-drift.mjs.
+//
+// Known `prisma validate` warnings (6, all `onDelete: SetNull` on a composite FK whose `tenant_id` is required). They
+// are intentional and must not be "fixed" into a plain SET NULL. The migrations use `ON DELETE SET NULL ("<one column>")`,
+// which nulls only the optional column. A plain SET NULL would also null the NOT NULL tenant_id and block every delete
+// (vault 22 D7). Prisma cannot express a column list, so it declares SetNull on the relation. The drift check still
+// passes, because Prisma compares the referential action, not the column list. Each warning is listed in the migration
+// that owns the FK:
+//   DidNumber.callFlow        did_numbers       20261202090000_sprint5_fk_setnull    call_flow_id
+//   Voicemail.recipientUser   voicemails        20261202090000_sprint5_fk_setnull    recipient_user_id
+//   Campaign.callerDid        campaigns         20261204110000_sprint8_campaigns     caller_did_id
+//   Campaign.ringGroup        campaigns         20261204110000_sprint8_campaigns     ring_group_id
+//   CallDisposition.agentUser call_dispositions 20261204130000_sprint8_dispositions  agent_user_id
+//   Conversation.assignedUser conversations     20261204160000_sprint10_messaging    assigned_user_id
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+// The connection URL is supplied by prisma.config.ts (DATABASE_MIGRATE_URL, the owner role).
+datasource db {
+  provider = "postgresql"
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  DELINQUENT
+  CANCELED
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  SUPERVISOR
+  AGENT
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+// --- Sprint 3 (spec 21 §4) ---
+
+enum SessionRevokeReason {
+  LOGOUT
+  REFRESH_REUSE
+  USER_DISABLED
+  ADMIN
+}
+
+enum CdrLeg {
+  A
+  B
+}
+
+enum CdrDisposition {
+  ANSWERED
+  BUSY
+  NO_ANSWER
+  CANCELED
+  FAILED
+}
+
+enum RingStrategy {
+  RING_ALL
+  ROUND_ROBIN
+  LONGEST_IDLE
+}
+
+model Tenant {
+  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                   String                  @db.VarChar(128)
+  slug                   String                  @unique @db.VarChar(20)
+  status                 TenantStatus            @default(ACTIVE)
+  // The tenant's IANA zone for callback times (Sprint 8 dispositions migration). The API validates the name.
+  timezone               String                  @default("UTC") @db.VarChar(64)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+  users                  User[]
+  extensions             SipExtension[]          @relation("SipExtensionTenant")
+  // L-a: the (id, slug) pair that sip_extensions.(tenant_id, tenant_slug) references (ON UPDATE RESTRICT).
+  extensionsBySlug       SipExtension[]          @relation("SipExtensionTenantSlug")
+  authSessions           AuthSession[]
+  cdrs                   Cdr[]
+  callFlows              CallFlow[]
+  callFlowVersions       CallFlowVersion[]
+  didNumbers             DidNumber[]             @relation("DidNumberTenant")
+  didsBySlug             DidNumber[]             @relation("DidNumberTenantSlug")
+  ringGroups             RingGroup[]
+  voicemails             Voicemail[]
+  recordings             CallRecording[]
+  cdrOutbox              CdrOutbox[]
+  webhookAllowedHosts    WebhookAllowedHost[]
+  automationRules        AutomationRule[]
+  automationRuns         AutomationRun[]
+  automationTasks        AutomationTask[]
+  campaigns              Campaign[]
+  campaignContacts       CampaignContact[]
+  campaignDnc            CampaignDnc[]
+  dncNumbers             DncNumber[]
+  callDispositions       CallDisposition[]
+  auditEvents            AuditEvent[]
+  conversations          Conversation[]
+  messages               Message[]
+  providerEvents         ProviderEvent[]
+  numberAssignmentAudits NumberAssignmentAudit[]
+  subscription           Subscription?
+
+  @@unique([id, slug])
+  @@map("tenants")
+}
+
+model User {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  email            String            @unique @db.VarChar(255)
+  passwordHash     String            @map("password_hash") @db.VarChar(255)
+  role             UserRole          @default(AGENT)
+  status           UserStatus        @default(ACTIVE)
+  firstName        String            @map("first_name") @db.VarChar(64)
+  lastName         String            @map("last_name") @db.VarChar(64)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  extension        SipExtension?
+  authSessions     AuthSession[]
+  ringGroupMembers RingGroupMember[]
+  voicemails       Voicemail[]
+  conversations    Conversation[]
+  callDispositions CallDisposition[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("users")
+}
+
+model SipExtension {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  extensionNumber String   @map("extension_number") @db.VarChar(32)
+  sipUser         String   @unique @map("sip_user") @db.VarChar(64)
+  // L-a (spec 21 §4): copy of the tenant's slug, pinned by the composite FK below, so the CHECK
+  // `sip_user = tenant_slug || '-' || extension_number` (sprint3_rls migration) can be declarative.
+  tenantSlug      String   @map("tenant_slug") @db.VarChar(20)
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant          Tenant   @relation("SipExtensionTenant", fields: [tenantId], references: [id], onDelete: Cascade)
+  // ON UPDATE RESTRICT: a referenced tenants.slug cannot change while extensions carry it.
+  tenantBySlug    Tenant   @relation("SipExtensionTenantSlug", fields: [tenantId, tenantSlug], references: [id, slug], onDelete: Cascade, onUpdate: Restrict)
+  // Composite FK: foreign-key checks ignore RLS, so a plain user_id FK would let tenant A reference B's user.
+  user            User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, extensionNumber])
+  @@index([tenantId])
+  @@map("sip_extensions")
+}
+
+/// A browser login session (spec 21 §6, ADR-0008). Revoked, never deleted by the app (purge job: Sprint 12).
+model AuthSession {
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String               @map("tenant_id") @db.Uuid
+  userId            String               @map("user_id") @db.Uuid
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  lastRefreshedAt   DateTime             @default(now()) @map("last_refreshed_at") @db.Timestamptz
+  absoluteExpiresAt DateTime             @map("absolute_expires_at") @db.Timestamptz
+  revokedAt         DateTime?            @map("revoked_at") @db.Timestamptz
+  revokeReason      SessionRevokeReason? @map("revoke_reason")
+  createdIp         String?              @map("created_ip") @db.VarChar(45)
+  userAgent         String?              @map("user_agent") @db.VarChar(256)
+  tenant            Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user              User                 @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  refreshTokens     RefreshToken[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+  @@map("auth_sessions")
+}
+
+/// Opaque rotating refresh token: only sha256(secret) is stored (spec 21 D9, D10).
+model RefreshToken {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String      @map("tenant_id") @db.Uuid
+  sessionId  String      @map("session_id") @db.Uuid
+  tokenHash  Bytes       @unique @map("token_hash")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt  DateTime    @map("expires_at") @db.Timestamptz
+  usedAt     DateTime?   @map("used_at") @db.Timestamptz
+  replacedBy String?     @map("replaced_by") @db.Uuid
+  session    AuthSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, sessionId])
+  @@map("refresh_tokens")
+}
+
+/// One row per call leg, written once from CHANNEL_HANGUP_COMPLETE (spec 21 D22). Immutable: no UPDATE grant.
+/// `user_id` has no FK on purpose: a CDR is a historical fact and outlives the User.
+model Cdr {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  callId            String         @map("call_id") @db.Uuid
+  legUuid           String         @unique @map("leg_uuid") @db.Uuid
+  leg               CdrLeg
+  fsNode            String         @map("fs_node") @db.VarChar(64)
+  sipUser           String?        @map("sip_user") @db.VarChar(64)
+  userId            String?        @map("user_id") @db.Uuid
+  callerNumber      String?        @map("caller_number") @db.VarChar(64)
+  destinationNumber String?        @map("destination_number") @db.VarChar(64)
+  startedAt         DateTime       @map("started_at") @db.Timestamptz
+  answeredAt        DateTime?      @map("answered_at") @db.Timestamptz
+  endedAt           DateTime       @map("ended_at") @db.Timestamptz
+  billsec           Int            @default(0)
+  hangupCause       String         @map("hangup_cause") @db.VarChar(64)
+  disposition       CdrDisposition
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, startedAt(sort: Desc)])
+  @@index([tenantId, callId])
+  @@map("cdrs")
+}
+
+/// Versioned visual/JSON call-routing flow tree (Sprint 5 & Sprint 6).
+model CallFlow {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  name             String            @db.VarChar(120)
+  description      String?           @db.VarChar(500)
+  publishedVersion Int               @default(1) @map("published_version")
+  recordCalls      Boolean           @default(false) @map("record_calls")
+  flowJson         Json              @map("flow_json")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  dids             DidNumber[]
+  versions         CallFlowVersion[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("call_flows")
+}
+
+/// One saved version of a CallFlow (Sprint 6 task 6.7). Append-only: rollback writes a new version.
+model CallFlowVersion {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  callFlowId String   @map("call_flow_id") @db.Uuid
+  version    Int
+  name       String   @db.VarChar(120)
+  flowJson   Json     @map("flow_json")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  callFlow   CallFlow @relation(fields: [tenantId, callFlowId], references: [tenantId, id], onDelete: Cascade)
+
+  // The index was created under this name by the sprint6_flow_versions migration. Renaming it needs a new migration.
+  @@unique([callFlowId, version], map: "call_flow_versions_flow_version_key")
+  @@index([tenantId])
+  @@map("call_flow_versions")
+}
+
+/// Inbound DID mapping -> CallFlow (Sprint 5 task 5.1; carrier DIDs in Sprint 9).
+model DidNumber {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  tenantSlug   String     @map("tenant_slug") @db.VarChar(20)
+  number       String     @unique @db.VarChar(32)
+  label        String?    @db.VarChar(120)
+  callFlowId   String?    @map("call_flow_id") @db.Uuid
+  enabled      Boolean    @default(true)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  tenant       Tenant     @relation("DidNumberTenant", fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantBySlug Tenant     @relation("DidNumberTenantSlug", fields: [tenantId, tenantSlug], references: [id, slug], onDelete: Cascade, onUpdate: Restrict)
+  callFlow     CallFlow?  @relation(fields: [tenantId, callFlowId], references: [tenantId, id], onDelete: SetNull)
+  campaigns    Campaign[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("did_numbers")
+}
+
+/// Agent ring group with distribution strategy and post-call wrap-up timer (Sprint 5 tasks 5.6, 5.9).
+model RingGroup {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  name           String            @db.VarChar(120)
+  strategy       RingStrategy      @default(RING_ALL)
+  ringTimeoutSec Int               @default(25) @map("ring_timeout_sec")
+  acwSeconds     Int               @default(15) @map("acw_seconds")
+  slaSeconds     Int               @default(20) @map("sla_seconds")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  members        RingGroupMember[]
+  campaigns      Campaign[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("ring_groups")
+}
+
+model RingGroupMember {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  ringGroupId String    @map("ring_group_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  priority    Int       @default(0)
+  ringGroup   RingGroup @relation(fields: [tenantId, ringGroupId], references: [tenantId, id], onDelete: Cascade)
+  user        User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([ringGroupId, userId])
+  @@index([tenantId, ringGroupId])
+  @@map("ring_group_members")
+}
+
+/// Recorded inbound voicemail stored in Garage/S3 (Sprint 5 task 5.7).
+model Voicemail {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  callUuid        String?  @map("call_uuid") @db.Uuid
+  didNumber       String   @map("did_number") @db.VarChar(32)
+  callerNumber    String   @map("caller_number") @db.VarChar(64)
+  recipientUserId String?  @map("recipient_user_id") @db.Uuid
+  s3Bucket        String   @map("s3_bucket") @db.VarChar(120)
+  s3Key           String   @map("s3_key") @db.VarChar(300)
+  durationSec     Int      @default(0) @map("duration_sec")
+  listened        Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipientUser   User?    @relation(fields: [tenantId, recipientUserId], references: [tenantId, id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@map("voicemails")
+}
+
+/// Recorded call audio metadata referencing Garage/S3 WAV object (Sprint 5 recording deliverable).
+model CallRecording {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  callUuid          String   @map("call_uuid") @db.Uuid
+  callerNumber      String?  @map("caller_number") @db.VarChar(64)
+  destinationNumber String?  @map("destination_number") @db.VarChar(64)
+  s3Bucket          String   @map("s3_bucket") @db.VarChar(120)
+  s3Key             String   @map("s3_key") @db.VarChar(300)
+  sizeBytes         Int      @default(0) @map("size_bytes")
+  durationSec       Int      @default(0) @map("duration_sec")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, callUuid])
+  @@map("call_recordings")
+}
+
+// --- Sprint 11 (tasks 11.1-11.3, and the 6.8 webhook allow-list). Tenant FKs and grants are in the migration SQL. ---
+
+/// Hosts a webhook may call (task 6.8 D5). Empty by default: every webhook is refused until an Admin adds a host.
+model WebhookAllowedHost {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  host      String   @db.VarChar(253)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, host], map: "webhook_allowed_hosts_tenant_host_key")
+  @@map("webhook_allowed_hosts")
+}
+
+/// A rules-only automation: one trigger, one condition, one action (Sprint 11). The closed lists are CHECK constraints.
+model AutomationRule {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String          @map("tenant_id") @db.Uuid
+  name                 String          @db.VarChar(120)
+  enabled              Boolean         @default(true)
+  trigger              String          @db.VarChar(32)
+  conditionType        String          @map("condition_type") @db.VarChar(32)
+  conditionDisposition CdrDisposition? @map("condition_disposition")
+  conditionSeconds     Int?            @map("condition_seconds")
+  actionType           String          @map("action_type") @db.VarChar(32)
+  actionUrl            String?         @map("action_url") @db.VarChar(2048)
+  actionTitle          String?         @map("action_title") @db.VarChar(120)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  tenant               Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  runs                 AutomationRun[]
+
+  @@unique([tenantId, id], map: "automation_rules_tenant_id_id_key")
+  @@index([tenantId, trigger], map: "automation_rules_tenant_id_trigger_idx")
+  @@map("automation_rules")
+}
+
+/// One row per (rule, event): the idempotency key of an automation. Replayed events cannot fire a rule twice.
+model AutomationRun {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  ruleId     String         @map("rule_id") @db.Uuid
+  eventKey   String         @map("event_key") @db.VarChar(120)
+  outcome    String         @db.VarChar(16)
+  reason     String?        @db.VarChar(32)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt DateTime?      @map("finished_at") @db.Timestamptz
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rule       AutomationRule @relation(fields: [tenantId, ruleId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, ruleId, eventKey], map: "automation_runs_dedupe_key")
+  @@map("automation_runs")
+}
+
+/// A task written by a `create_task` action. No FK to the rule on purpose: a task is a history row, like a CDR.
+model AutomationTask {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  ruleId    String   @map("rule_id") @db.Uuid
+  callUuid  String?  @map("call_uuid") @db.Uuid
+  title     String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt(sort: Desc)], map: "automation_tasks_tenant_id_created_at_idx")
+  @@map("automation_tasks")
+}
+
+/// Transactional outbox for CDR analytics (Sprint 7 task 7.8, spec 21 D22). Written by the CDR writer in the same
+/// transaction as the `cdrs` row, and drained into ClickHouse by the relay. `seq` gives the delivery order.
+/// `cdr_id` is unique, so a CDR has at most one outbox row. No DELETE grant: sent rows stay for audit and replay.
+model CdrOutbox {
+  seq       BigInt    @id @default(autoincrement())
+  tenantId  String    @map("tenant_id") @db.Uuid
+  cdrId     String    @unique @map("cdr_id") @db.Uuid
+  payload   Json
+  attempts  Int       @default(0)
+  lastError String?   @map("last_error") @db.VarChar(256)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz
+  // The migration declares the FK without ON UPDATE, so PostgreSQL uses NO ACTION (tenants.id is never updated).
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  // The partial index (tenant_id, seq) WHERE sent_at IS NULL is in the sprint7_outbox migration only (Prisma cannot express it).
+  @@map("cdr_outbox")
+}
+
+// --- Sprint 8: power dialer campaigns, contact lists, Do-Not-Call and the audit trail (tasks 8.1, 8.2, 8.9) ---
+// The composite FKs to did_numbers and ring_groups are in the `sprint8_campaigns` migration (SET NULL on one column).
+// Prisma declares them below with the same onDelete; the column-level SET NULL list is a SQL-only detail (see the note on onDelete SetNull).
+
+enum CampaignStatus {
+  DRAFT
+  RUNNING
+  PAUSED
+  DONE
+}
+
+enum CampaignContactStatus {
+  PENDING
+  SUPPRESSED_DNC
+}
+
+model Campaign {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  name             String            @db.VarChar(120)
+  status           CampaignStatus    @default(DRAFT)
+  callerDidId      String?           @map("caller_did_id") @db.Uuid
+  ringGroupId      String?           @map("ring_group_id") @db.Uuid
+  voicemailAudio   String            @map("voicemail_audio") @db.VarChar(240)
+  pauseSeconds     Int               @default(5) @map("pause_seconds")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // A DID or ring group that is removed leaves the campaign without that target (SET NULL on the one column).
+  callerDid        DidNumber?        @relation(fields: [tenantId, callerDidId], references: [tenantId, id], onDelete: SetNull)
+  ringGroup        RingGroup?        @relation(fields: [tenantId, ringGroupId], references: [tenantId, id], onDelete: SetNull)
+  contacts         CampaignContact[]
+  dncEntries       CampaignDnc[]
+  callDispositions CallDisposition[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@map("campaigns")
+}
+
+/// A dialable contact of one campaign. Phone is E.164 (`+` and 8 to 15 digits). Custom fields are text values only.
+model CampaignContact {
+  id           String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String                @map("tenant_id") @db.Uuid
+  campaignId   String                @map("campaign_id") @db.Uuid
+  phone        String                @db.VarChar(16)
+  firstName    String?               @map("first_name") @db.VarChar(64)
+  lastName     String?               @map("last_name") @db.VarChar(64)
+  customFields Json                  @default("{}") @map("custom_fields")
+  status       CampaignContactStatus @default(PENDING)
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  campaign     Campaign              @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Cascade)
+  // Target of call_dispositions (tenant_id, contact_id), added by the sprint8_disposition_contact_fk migration.
+  dispositions CallDisposition[]
+
+  @@unique([tenantId, id])
+  @@unique([campaignId, phone])
+  @@index([tenantId])
+  @@index([tenantId, campaignId, status])
+  @@index([tenantId, phone])
+  @@map("campaign_contacts")
+}
+
+/// Tenant-wide Do-Not-Call list (task 8.9). Never dialed in any campaign of the tenant.
+model DncNumber {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  phone           String   @db.VarChar(16)
+  createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+  @@map("dnc_numbers")
+}
+
+/// Per-campaign Do-Not-Call list (task 8.9). Never dialed in that campaign.
+model CampaignDnc {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  campaignId      String   @map("campaign_id") @db.Uuid
+  phone           String   @db.VarChar(16)
+  createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  campaign        Campaign @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([campaignId, phone])
+  @@index([tenantId])
+  @@map("campaign_dnc")
+}
+
+/// Insert-only audit trail of uploads and DNC changes. `counts` holds numbers only: no phone numbers, no names.
+model AuditEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String   @db.VarChar(48)
+  entityType  String   @map("entity_type") @db.VarChar(32)
+  entityId    String?  @map("entity_id") @db.Uuid
+  counts      Json     @default("{}")
+  // Sprint 12 (20261205090000_sprint12_audit): correlation id of the request, and a keyed HMAC of its client address.
+  requestId   String?  @map("request_id") @db.VarChar(64)
+  ipHash      String?  @map("ip_hash") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@map("audit_events")
+}
+
+// -------------------------------------------------------------
+// Sprint 8 dispositions (tasks 8.6-8.8). Migration 20261204130000_sprint8_dispositions, and the composite FK to
+// campaign_contacts in 20261204180000_sprint8_disposition_contact_fk.
+// Insert and read only for the runtime role: a disposition is never edited or deleted.
+// -------------------------------------------------------------
+
+/// The closed disposition list (task 8.6). Anything else is refused by the API and by this enum.
+enum DispositionCode {
+  SALE
+  INTERESTED
+  CALLBACK
+  NOT_INTERESTED
+  DNC
+  NO_ANSWER
+}
+
+/// One disposition per dialed call (keyed by the FreeSWITCH channel UUID). Callbacks carry the UTC time of the retry.
+model CallDisposition {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  callUuid    String          @map("call_uuid") @db.Uuid
+  campaignId  String          @map("campaign_id") @db.Uuid
+  contactId   String          @map("contact_id") @db.Uuid
+  agentUserId String?         @map("agent_user_id") @db.Uuid
+  disposition DispositionCode
+  callbackAt  DateTime?       @map("callback_at") @db.Timestamptz
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Restrict: a campaign or contact with recorded outcomes is never hard-deleted (the history and callbacks stay).
+  campaign    Campaign        @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Restrict)
+  contact     CampaignContact @relation(fields: [tenantId, contactId], references: [tenantId, id], onDelete: Restrict)
+  // SET NULL on agent_user_id only (SQL). The outcome of the call is kept when the agent is removed.
+  agentUser   User?           @relation(fields: [tenantId, agentUserId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, callUuid])
+  @@index([tenantId, campaignId])
+  @@index([tenantId, campaignId, contactId])
+  @@map("call_dispositions")
+}
+
+// --- Sprint 9 (vault 31): billing engine. Money is integer minor units; rates are integer millicents per minute.
+// CHECKs, immutability and balanced journals live in migration 20261204140000_sprint9_billing (not expressible here).
+// No Prisma relation to Tenant or Cdr: their back-relation fields would edit shared models. Those links are app-enforced.
+
+/// One rate plan per tenant: currency, billing increment (1, 6 or 60 s) and the optional spend cap in minor units.
+model RatePlan {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @unique @map("tenant_id") @db.Uuid
+  name          String    @db.VarChar(120)
+  currency      String    @db.Char(3)
+  incrementSec  Int       @map("increment_sec")
+  spendCapMinor BigInt?   @map("spend_cap_minor")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  rows          RateRow[]
+
+  @@unique([tenantId, id])
+  @@map("rate_plans")
+}
+
+/// Longest-prefix price for one direction, in force from `effectiveFrom` (UTC date). Immutable: a correction is a new row.
+model RateRow {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  planId               String   @map("plan_id") @db.Uuid
+  direction            String   @db.VarChar(16)
+  prefix               String   @db.VarChar(20)
+  rateMillicentsPerMin Int      @map("rate_millicents_per_min")
+  effectiveFrom        DateTime @map("effective_from") @db.Date
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  plan                 RatePlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([planId, direction, prefix, effectiveFrom])
+  @@index([tenantId, direction])
+  @@map("rate_rows")
+}
+
+/// One rated line per CDR (`cdrId` UNIQUE is the rating idempotency key). Immutable.
+model UsageLine {
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String        @map("tenant_id") @db.Uuid
+  cdrId                String        @unique @map("cdr_id") @db.Uuid
+  direction            String?       @db.VarChar(16)
+  ratingStatus         String        @map("rating_status") @db.VarChar(16)
+  currency             String        @db.Char(3)
+  incrementSec         Int           @map("increment_sec")
+  billsec              Int
+  billedSec            Int           @map("billed_sec")
+  rateMillicentsPerMin Int?          @map("rate_millicents_per_min")
+  ratedNumber          String?       @map("rated_number") @db.VarChar(64)
+  amountMinor          BigInt        @map("amount_minor")
+  startedAt            DateTime      @map("started_at") @db.Timestamptz
+  ratedAt              DateTime      @default(now()) @map("rated_at") @db.Timestamptz
+  ledgerEntries        LedgerEntry[]
+  invoiceLines         InvoiceLine[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, startedAt])
+  @@map("usage_lines")
+}
+
+/// Double-entry ledger line. A journal is the set of entries sharing `journalId` and must net to zero at COMMIT. Immutable.
+model LedgerEntry {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  journalId   String     @map("journal_id") @db.Uuid
+  account     String     @db.VarChar(16)
+  side        String     @db.VarChar(6)
+  amountMinor BigInt     @map("amount_minor")
+  currency    String     @db.Char(3)
+  source      String     @db.VarChar(16)
+  usageLineId String?    @map("usage_line_id") @db.Uuid
+  paymentRef  String?    @map("payment_ref") @db.VarChar(120)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  usageLine   UsageLine? @relation(fields: [tenantId, usageLineId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, account, paymentRef])
+  @@index([tenantId, journalId])
+  @@map("ledger_entries")
+}
+
+/// Invoice for one period, numbered per tenant (`seq`). Issued at creation and immutable.
+model Invoice {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  seq         Int
+  number      String        @db.VarChar(32)
+  currency    String        @db.Char(3)
+  periodStart DateTime      @map("period_start") @db.Date
+  periodEnd   DateTime      @map("period_end") @db.Date
+  totalMinor  BigInt        @map("total_minor")
+  lineCount   Int           @map("line_count")
+  issuedAt    DateTime      @default(now()) @map("issued_at") @db.Timestamptz
+  lines       InvoiceLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, seq])
+  @@unique([tenantId, number])
+  @@map("invoices")
+}
+
+/// One usage line on an invoice. A usage line is invoiced at most once (`usageLineId` UNIQUE). Immutable.
+model InvoiceLine {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  invoiceId   String    @map("invoice_id") @db.Uuid
+  usageLineId String    @unique @map("usage_line_id") @db.Uuid
+  direction   String?   @db.VarChar(16)
+  billedSec   Int       @map("billed_sec")
+  startedAt   DateTime  @map("started_at") @db.Timestamptz
+  amountMinor BigInt    @map("amount_minor")
+  invoice     Invoice   @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  usageLine   UsageLine @relation(fields: [tenantId, usageLineId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, invoiceId])
+  @@map("invoice_lines")
+}
+
+// --- Sprint 10 (omnichannel messaging: SMS and WhatsApp) ---
+// Tenant and user links are composite or plain foreign keys in the sprint10_messaging migration, declared below.
+// Message bodies are stored in `messages.body` and nowhere else.
+
+enum MessagingChannel {
+  SMS
+  WHATSAPP
+}
+
+enum ConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageStatus {
+  RECEIVED
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum ProviderEventKind {
+  INBOUND
+  STATUS
+}
+
+/// One customer conversation per (tenant, channel, customer number). Assigned to one user, or unassigned (null).
+/// `lastInboundAt` opens the WhatsApp 24-hour customer-service window.
+model Conversation {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  channel        MessagingChannel
+  contactNumber  String             @map("contact_number") @db.VarChar(32)
+  businessNumber String             @map("business_number") @db.VarChar(32)
+  status         ConversationStatus @default(OPEN)
+  assignedUserId String?            @map("assigned_user_id") @db.Uuid
+  lastInboundAt  DateTime?          @map("last_inbound_at") @db.Timestamptz
+  lastMessageAt  DateTime           @default(now()) @map("last_message_at") @db.Timestamptz
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // SET NULL on assigned_user_id only (SQL): the conversation outlives an agent who is removed.
+  assignedUser   User?              @relation(fields: [tenantId, assignedUserId], references: [tenantId, id], onDelete: SetNull)
+  messages       Message[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, channel, contactNumber])
+  @@index([tenantId, lastMessageAt(sort: Desc)])
+  @@index([tenantId, assignedUserId])
+  @@map("conversations")
+}
+
+/// One inbound or outbound message. `status` moves forward only (see delivery-status.ts). The body is capped at 1600.
+model Message {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String           @map("tenant_id") @db.Uuid
+  conversationId    String           @map("conversation_id") @db.Uuid
+  channel           MessagingChannel
+  direction         MessageDirection
+  status            MessageStatus
+  body              String           @db.VarChar(1600)
+  templateId        String?          @map("template_id") @db.VarChar(64)
+  templateParams    String[]         @default([]) @map("template_params")
+  providerMessageId String?          @map("provider_message_id") @db.VarChar(128)
+  failureCode       String?          @map("failure_code") @db.VarChar(64)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation      Conversation     @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([channel, providerMessageId])
+  @@index([tenantId, conversationId, createdAt])
+  @@map("messages")
+}
+
+/// Idempotency ledger for provider webhooks: one row per (channel, provider event id). Never holds a body.
+model ProviderEvent {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  channel    MessagingChannel
+  eventId    String            @map("event_id") @db.VarChar(128)
+  kind       ProviderEventKind
+  receivedAt DateTime          @default(now()) @map("received_at") @db.Timestamptz
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([channel, eventId])
+  @@index([tenantId])
+  @@map("provider_events")
+}
+
+// --- Sprint 9: number provisioning (task 9.6, 9.7) ---
+
+/// Insert-only audit of DID assignment changes: ASSIGN on order, RELEASE on release (ADR-0003, RLS FORCE in the
+/// `sprint9_numbers` migration). No UPDATE or DELETE grant. No user relation on purpose: the actor is a plain id.
+model NumberAssignmentAudit {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  action      String   @db.VarChar(16)
+  number      String   @db.VarChar(32)
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@map("number_assignment_audit")
+}
+
+/// Quote and contact requests from the public site. No tenant exists yet for a prospect, so there is no tenant_id.
+model ContactRequest {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String   @db.VarChar(120)
+  company      String   @db.VarChar(160)
+  email        String   @db.VarChar(254)
+  phone        String?  @db.VarChar(32)
+  message      String   @db.Text
+  sourceIpHash String?  @map("source_ip_hash") @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("contact_requests")
+}
+
+/// Plan and limits for one workspace (sprint 13). Created only by public_create_workspace() or the backfill.
+model Subscription {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String             @unique @map("tenant_id") @db.Uuid
+  planId           String             @map("plan_id") @db.VarChar(16)
+  status           SubscriptionStatus
+  maxSeats         Int?               @map("max_seats")
+  maxNumbers       Int?               @map("max_numbers")
+  trialEndsAt      DateTime?          @map("trial_ends_at") @db.Timestamptz
+  currentPeriodEnd DateTime?          @map("current_period_end") @db.Timestamptz
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}

@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* UI/UX Pro Max + CloudTalk SaaS system: cool #f5f7fb canvas, crisp white cards, cobalt-blue primary, WCAG AA+ contrast. */
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.974 0.005 250);
+  --foreground: oklch(0.18 0.028 258);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.028 258);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.028 258);
+  --primary: oklch(0.546 0.215 262.88);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.958 0.012 252);
+  --secondary-foreground: oklch(0.24 0.032 258);
+  --muted: oklch(0.962 0.006 250);
+  --muted-foreground: oklch(0.46 0.022 255);
+  --accent: oklch(0.946 0.032 260);
+  --accent-foreground: oklch(0.36 0.165 262);
+  --destructive: oklch(0.577 0.235 27);
+  --border: oklch(0.916 0.009 250);
+  --input: oklch(0.88 0.013 250);
+  --ring: oklch(0.546 0.215 262.88);
+}
+
+.dark {
+  --background: oklch(0.135 0.016 256);
+  --foreground: oklch(0.97 0.005 245);
+  --card: oklch(0.18 0.019 256);
+  --card-foreground: oklch(0.97 0.005 245);
+  --popover: oklch(0.195 0.02 256);
+  --popover-foreground: oklch(0.97 0.005 245);
+  --primary: oklch(0.65 0.19 260);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.235 0.02 255);
+  --secondary-foreground: oklch(0.96 0.005 245);
+  --muted: oklch(0.225 0.018 255);
+  --muted-foreground: oklch(0.73 0.015 250);
+  --accent: oklch(0.265 0.045 260);
+  --accent-foreground: oklch(0.9 0.08 260);
+  --destructive: oklch(0.66 0.2 24);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.65 0.19 260);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-family: Inter, 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  a[href] {
+    @apply cursor-pointer;
+  }
+}
+
+.surface-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.03),
+    0 8px 24px -12px rgb(15 23 42 / 0.06);
+}
+
+.dark .surface-card {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 10px 28px -12px rgb(0 0 0 / 0.35);
+}
+
+.bg-azid-mesh {
+  background-image:
+    radial-gradient(at 15% 15%, oklch(0.546 0.215 262.88 / 0.08) 0px, transparent 50%),
+    radial-gradient(at 85% 80%, oklch(0.62 0.17 155 / 0.08) 0px, transparent 50%);
+}

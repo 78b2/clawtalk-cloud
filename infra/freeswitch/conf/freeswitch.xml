@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!--
+  AZID TALK FreeSWITCH root config (our own, never vanilla).
+  Sprint 1: no directory users, an immediate-hangup dialplan, one internal SIP profile.
+  Secrets are read from the environment in vars.xml (env-set); none live in this tree.
+-->
+<document type="freeswitch/xml">
+  <X-PRE-PROCESS cmd="include" data="vars.xml"/>
+
+  <section name="configuration" description="Various Configuration">
+    <X-PRE-PROCESS cmd="include" data="autoload_configs/*.xml"/>
+  </section>
+
+  <section name="dialplan" description="Regex/XML Dialplan">
+    <X-PRE-PROCESS cmd="include" data="dialplan/*.xml"/>
+  </section>
+
+  <!-- Intentionally empty: browsers register with Kamailio, never with FreeSWITCH. -->
+  <section name="directory" description="User Directory">
+  </section>
+
+  <section name="chatplan" description="Regex/XML Chatplan">
+  </section>
+
+  <section name="languages" description="Language Management">
+  </section>
+
+  <!-- L2 (spec 20 D11): every section above has been pre-processed with $${esl_password} and Telnyx secret
+       expanded, so clear both global vars immediately before closing. `global_getvar esl_password` returns empty. -->
+  <X-PRE-PROCESS cmd="set" data="telnyx_sip_password="/>
+  <X-PRE-PROCESS cmd="set" data="esl_password="/>
+</document>
