@@ -12,9 +12,6 @@
 
 ### 🌐 Public website
 
-| Landing | Pricing |
-|---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Pricing](docs/screenshots/pricing.png) |
 
 | Security | Sign-up |
 |---|---|
