@@ -1,5 +1,5 @@
 // Sprint 12 (production readiness, part 1): static and unit checks for compose.prod.yaml, infra/prod, the Dockerfiles,
-// the CI extension, the backup and restore scripts, scripts/prod-check.mjs and vault note 35. No Docker needed.
+// the CI extension, the backup and restore scripts, scripts/prod-check.mjs. No Docker needed.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -494,21 +494,7 @@ describe('Sprint 12 CI workflow extension (.github/workflows/ci.yml)', () => {
   });
 });
 
-describe('Sprint 12 vault note and index', () => {
-  const note = () => readRepoFile('AZID_TALK_VAULT', '05_Execution_Roadmap', '35_Production_Deployment.md');
-
-  it('note 35 has frontmatter with title, status (draft: never run) and created, and links the master index', () => {
-    const text = note();
-    expect(text).toMatch(/^---\n[\s\S]*?^title:/m);
-    expect(text).toMatch(/^status: draft$/m);
-    expect(text).toMatch(/^created: \d{4}-\d{2}-\d{2}$/m);
-    expect(text).toMatch(/## 🔗 Related Modules[\s\S]*\[\[00_Master_Architecture_Index\]\]/);
-  });
-
-  it('the master index lists note 35', () => {
-    expect(readRepoFile('AZID_TALK_VAULT', '00_Index', '00_Master_Architecture_Index.md')).toContain('[[35_Production_Deployment]]');
-  });
-
+describe('Sprint 12 backups', () => {
   it('backups are git-ignored', () => {
     expect(readRepoFile('.gitignore')).toMatch(/^backups\/$/m);
   });

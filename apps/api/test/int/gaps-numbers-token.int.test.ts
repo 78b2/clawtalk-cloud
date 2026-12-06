@@ -1,4 +1,4 @@
-// QA gap test for the number purchase gate (Sprint 9, vault 32 D1 and D2). Real Redis: the production store takes a token
+// QA gap test for the number purchase gate (Sprint 9,  D1 and D2). Real Redis: the production store takes a token
 // with one atomic GETDEL, so when several orders race for one token, exactly one may consume it.
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
@@ -10,7 +10,7 @@ import {
 } from '../../src/modules/numbers/confirmation-tokens.js';
 import { REDIS_URL, describeRedis } from '../helpers/env.js';
 
-describeRedis('gap: a purchase token is consumed exactly once under concurrency (vault 32 D1, D2)', () => {
+describeRedis('gap: a purchase token is consumed exactly once under concurrency', () => {
   it('five orders racing for one token: exactly one consumes it, and the other four are refused', async () => {
     // Same client options as the API (redis.module.ts): no INFO ready check, which the ACL user may not run.
     const redis = new Redis(REDIS_URL, { enableReadyCheck: false, maxRetriesPerRequest: 1 });

@@ -4,7 +4,7 @@ import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { AutomationsService } from './automations.service.js';
 
-/** Sprint 11 administration: rules and the webhook allow-list. Supervisors read, Admins write (vault 34). */
+/** Sprint 11 administration: rules and the webhook allow-list. Supervisors read, Admins write. */
 @Controller()
 export class AutomationsController {
   constructor(@Inject(AutomationsService) private readonly automations: AutomationsService) {}

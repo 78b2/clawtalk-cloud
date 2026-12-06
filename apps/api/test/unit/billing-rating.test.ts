@@ -1,4 +1,4 @@
-// Sprint 9 task 9.2 (vault 31): deterministic longest-prefix rating, effective dating, billable-second rounding,
+// Sprint 9 task 9.2: deterministic longest-prefix rating, effective dating, billable-second rounding,
 // integer-only money. Pure functions, no database.
 import { describe, expect, it } from 'vitest';
 import {
@@ -93,7 +93,7 @@ describe('roundBilledSeconds: rounded up to the tenant increment', () => {
 describe('chargeMinor: integer minor units, rounded up, never a float', () => {
   // rate is in millicents per minute; 1 minor unit = 1000 millicents, so amount = ceil(billed * rate / 60000).
   it.each([
-    [47, 3600, 3n], // 47 s at 3.6 cents/min = 2.82 cents -> 3 (the vault 15 example)
+    [47, 3600, 3n], // 47 s at 3.6 cents/min = 2.82 cents -> 3 (the  example)
     [60, 1200, 2n], // exactly 1.2 cents -> 2
     [60, 6000, 6n], // exact whole cents stay exact
     [1, 1, 1n], // any positive usage costs at least one minor unit when rounded up

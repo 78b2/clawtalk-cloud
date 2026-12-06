@@ -1,4 +1,4 @@
-// QA gap tests for the power dialer (Sprint 8 tasks 8.3 to 8.5, vault 29). These cover rules the existing
+// QA gap tests for the power dialer (Sprint 8 tasks 8.3 to 8.5, ). These cover rules the existing
 // dialer-engine.test.ts does not reach: duplicate and stale hangups, the 2 h watchdog, lease renewal during a live call,
 // a refused originate, a halt that races a pop, a pause during a call, and the pause clamp.
 // Same harness as dialer-engine.test.ts: fake timers, the in-memory queue twin, and the REAL EslCommands over a fake
@@ -129,7 +129,7 @@ class FakeEvents extends CallEventSource {
   override readonly liveLegs$ = EMPTY;
 }
 
-describe('gap: dialer lease, watchdog, refusal and halt rules (vault 29)', () => {
+describe('gap: dialer lease, watchdog, refusal and halt rules', () => {
   let tenant: TenantId;
   let campaignId: string;
   let agentId: string;
@@ -296,7 +296,7 @@ describe('gap: dialer lease, watchdog, refusal and halt rules (vault 29)', () =>
     expect(await queue.counts(tenant, campaignId)).toEqual({ queued: 0, inFlight: 0 });
   });
 
-  it('spend cap (vault 31): a PSTN lead refused by the cap is requeued with a 60 s backoff, sends nothing, and is dialed once the cap allows', async () => {
+  it('spend cap: a PSTN lead refused by the cap is requeued with a 60 s backoff, sends nothing, and is dialed once the cap allows', async () => {
     addContact('lead-pstn', '+15550100');
     capReached = true;
     const pstn = vi.spyOn(commands, 'originateToNumber');
@@ -327,7 +327,7 @@ describe('gap: dialer lease, watchdog, refusal and halt rules (vault 29)', () =>
     expect(await queue.counts(tenant, campaignId)).toEqual({ queued: 0, inFlight: 1 });
   });
 
-  it('spend cap (vault 31): an internal extension call is not a PSTN outbound, so the cap does not refuse it', async () => {
+  it('spend cap: an internal extension call is not a PSTN outbound, so the cap does not refuse it', async () => {
     addContact('lead-internal', '9001');
     capReached = true;
     await engine.start(tenant, campaignId, agentId);
@@ -435,10 +435,10 @@ describe('gap: dialer lease, watchdog, refusal and halt rules (vault 29)', () =>
     expect(clampPauseMs(31)).toBe(30 * SECOND);
   });
 
-  // KNOWN GAP. The rule (vault 29 section 2: "COUNTDOWN --> [*]: pause, stop or campaign not RUNNING") is not enforced:
+  // KNOWN GAP. The rule is not enforced:
   // the engine reads the Redis state gate and never re-reads the campaign status. This test is expected to FAIL today
   // (`it.fails`). When the rule is implemented, the test starts to fail, so convert it to a plain `it`.
-  it.fails('KNOWN GAP (vault 29 section 2): a campaign moved to DONE in the campaign table ends a running chain at its next countdown', async () => {
+  it.fails('KNOWN GAP: a campaign moved to DONE in the campaign table ends a running chain at its next countdown', async () => {
     addContact('lead-1', '9001');
     addContact('lead-2', '9003');
     await engine.start(tenant, campaignId, agentId);
@@ -452,6 +452,6 @@ describe('gap: dialer lease, watchdog, refusal and halt rules (vault 29)', () =>
   });
 
   // Rules with no call site yet. Recorded here so the gap stays visible in every run.
-  it.todo('KNOWN GAP (vault 30 section 5): the dialer calls canDialNext before every originate, so a pending disposition blocks the next dial');
-  it.todo('KNOWN GAP (vault 28 section 1 and 29 section 1): a campaign upload feeds the dialer queue (DialerQueue.enqueue has no caller)');
+  it.todo('KNOWN GAP: the dialer calls canDialNext before every originate, so a pending disposition blocks the next dial');
+  it.todo('KNOWN GAP: a campaign upload feeds the dialer queue (DialerQueue.enqueue has no caller)');
 });

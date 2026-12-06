@@ -1,6 +1,6 @@
 'use client';
 
-// `/billing` (Sprint 9, vault 31): read-only balance, spend-cap state and issued invoices for tenant admins.
+// `/billing` (Sprint 9, ): read-only balance, spend-cap state and issued invoices for tenant admins.
 // Amounts arrive as integer minor units and are formatted with integer arithmetic only (no floats).
 import { useEffect, useState } from 'react';
 import { UserRole, type BillingBalanceResponse, type InvoiceRecord } from '@azidtalk/shared-types';
@@ -8,11 +8,10 @@ import { Receipt } from 'lucide-react';
 import { useAuth } from '../../../components/auth/auth-gate';
 import { useSoftphone } from '../../../components/softphone/softphone-context';
 import { describeApiError } from '../../../lib/api/errors';
-import { SubscriptionCard } from '../../../components/billing/subscription-card';
 
 const REFRESH_MS = 30_000;
 
-/** `12345` with currency `USD` becomes `USD 123.45`. Assumes two minor-unit decimals; see the vault note. */
+/** `12345` with currency `USD` becomes `USD 123.45`. Assumes two minor-unit decimals. */
 function formatMinor(minor: number, currency: string | null): string {
   const sign = minor < 0 ? '-' : '';
   const abs = Math.abs(minor);
@@ -72,7 +71,6 @@ export default function BillingPage() {
 
   return (
     <section className="space-y-6">
-      <SubscriptionCard />
       <header className="surface-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
         <div className="flex items-center gap-3.5">
           <span className="flex size-11 items-center justify-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/20">

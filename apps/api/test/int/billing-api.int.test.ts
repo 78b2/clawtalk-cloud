@@ -1,4 +1,4 @@
-// Sprint 9 (task 9.5, vault 31): GET /billing/balance, /billing/usage, /billing/invoices. ADMIN and above only, tenant
+// Sprint 9 (task 9.5, ): GET /billing/balance, /billing/usage, /billing/invoices. ADMIN and above only, tenant
 // scoped by the verified token, dates validated, and the spend-cap flag the telephony guard will later read.
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';

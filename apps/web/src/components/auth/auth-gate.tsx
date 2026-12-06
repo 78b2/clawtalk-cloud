@@ -118,7 +118,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background text-sm text-muted-foreground">
         <span className="inline-flex items-center justify-center rounded-2xl bg-slate-950 p-3 shadow-lg">
-          <Image src="/brand/azidtalk-logo.png" alt="AZID TALK" width={56} height={56} unoptimized className="size-14 object-contain" />
+          <Image src="/brand/clawtalk-logo.svg" alt="ClawTalk Cloud" width={56} height={56} unoptimized className="size-14 object-contain" />
         </span>
         <span>Checking session...</span>
       </div>

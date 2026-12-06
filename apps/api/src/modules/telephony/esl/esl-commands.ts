@@ -64,7 +64,7 @@ interface SupervisorPlan {
 
 /**
  * The closed set of PSTN gateways, by the name each one has in a FreeSWITCH sip profile (`sofia/gateway/<name>/...`).
- * A gateway is never named from user input: only a value listed here can be dialed. `telnyx` is the default (vault 43,
+ * A gateway is never named from user input: only a value listed here can be dialed. `telnyx` is the default (
  * chosen by the dialer through `selectPstnGateway`); `vonage` stays available.
  */
 export const PSTN_GATEWAYS = ['telnyx', 'vonage'] as const;
@@ -161,7 +161,7 @@ export class EslCommands {
   }
 
   /**
-   * PSTN originate for a campaign call (vault 11 and 03): the agent leg is the A-leg (`origination_uuid = callId`), and
+   * PSTN originate for a campaign call: the agent leg is the A-leg (`origination_uuid = callId`), and
    * once it answers, `bridge` dials the E.164 lead through a closed gateway with the tenant's DID as caller ID. The lead
    * leg carries the same `azid_call_id`, so it is the B-leg of this call, and a voicemail drop can play to it.
    */

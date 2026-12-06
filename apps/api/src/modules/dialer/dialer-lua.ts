@@ -1,5 +1,5 @@
 /**
- * Power dialer Lua scripts (Sprint 8 task 8.3; vault 07_Redis_Realtime_Presence §3.1 `dialer_pop_due`). Each runs as
+ * Power dialer Lua scripts (Sprint 8 task 8.3; _Redis_Realtime_Presence §3.1 `dialer_pop_due`). Each runs as
  * one Redis command, so two workers can never interleave inside it. They live in TypeScript, not in .lua files,
  * because `nest build` does not copy non-TS assets into dist/.
  *

@@ -69,7 +69,7 @@ export class BillingService {
    * when the amount owed has reached the tenant's cap. It only reads: no row is written and no carrier is contacted.
    *
    * Limit: it counts rated usage only. Call records not rated yet are not counted, so the rating scheduler should run
-   * often enough for the cap to hold (see `RatingSchedulerService`). Not yet wired into the originate path (vault 31 §7).
+   * often enough for the cap to hold (see `RatingSchedulerService`). Not yet wired into the originate path.
    */
   async assertCanPlaceOutbound(tenantId: TenantId): Promise<void> {
     const s = await this.snapshot(tenantId);

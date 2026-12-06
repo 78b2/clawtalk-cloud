@@ -1,4 +1,4 @@
-// QA gap tests for the billing rating rules (Sprint 9, vault 31 section 3 and 6). Pure functions, no database.
+// QA gap tests for the billing rating rules (Sprint 9,  and 6). Pure functions, no database.
 // Covers rules the existing billing-rating and billing-ledger tests do not reach: the tie-break order, the in-force
 // filter for a longer prefix, the UTC day boundary, a missing destination, and the safe-integer money conversion.
 import { describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ const outboundCdr = (startedAt: Date, destinationNumber: string | null): RatingC
   startedAt,
 });
 
-describe('gap: rate selection tie-breaks and the in-force rule (vault 31 section 3)', () => {
+describe('gap: rate selection tie-breaks and the in-force rule', () => {
   it('two rows with the same prefix and the same effective date: the higher rate wins, whatever the row order', () => {
     const low = out('44', 900);
     const high = out('44', 1100);
@@ -44,14 +44,14 @@ describe('gap: rate selection tie-breaks and the in-force rule (vault 31 section
   });
 });
 
-describe('gap: rating edge input (vault 31 section 3)', () => {
+describe('gap: rating edge input', () => {
   it('an outbound A-leg with no destination number is never priced, even when a rate exists for another prefix', () => {
     const decision = rateCdr(outboundCdr(new Date('2026-06-01T10:00:00Z'), null), { incrementSec: 1 }, [out('1', 1000)]);
     expect(decision).toMatchObject({ ratingStatus: 'NOT_BILLABLE', amountMinor: 0n, rateMillicentsPerMin: null });
   });
 });
 
-describe('gap: money leaves the API as a safe integer (vault 31 section 6)', () => {
+describe('gap: money leaves the API as a safe integer', () => {
   it('accepts the largest safe integer and refuses the first value beyond it, in both signs', () => {
     const max = BigInt(Number.MAX_SAFE_INTEGER);
     expect(minorToNumber(max)).toBe(Number.MAX_SAFE_INTEGER);

@@ -1,15 +1,15 @@
-// AZID TALK schema (Sprint 1: spec 19 §5.2; Sprint 3: spec 21 §4; vault 06_PostgreSQL_Schema).
+// AZID TALK schema (Sprint 1: spec 19 §5.2; Sprint 3: spec 21 §4; _PostgreSQL_Schema).
 // Every tenant table carries `tenant_id` and is protected by ENABLE + FORCE RLS (see the `rls` and `sprint3_rls`
 // migrations). The pre-auth lookup functions and `lookup_read` policies (role azid_lookup) are in `sprint3_rls`.
 // RLS, CHECK constraints and grants are not expressible here: they live in hand-written migration SQL.
-// Drift rule (vault 06 §1.2): `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`
+// Drift rule: `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`
 // must report no difference against a database built by `migrate deploy`. Declared relations, indexes and referential
 // actions therefore mirror the migrations exactly, including their generated names. See scripts/check-schema-drift.mjs.
 //
 // Known `prisma validate` warnings (6, all `onDelete: SetNull` on a composite FK whose `tenant_id` is required). They
 // are intentional and must not be "fixed" into a plain SET NULL. The migrations use `ON DELETE SET NULL ("<one column>")`,
 // which nulls only the optional column. A plain SET NULL would also null the NOT NULL tenant_id and block every delete
-// (vault 22 D7). Prisma cannot express a column list, so it declares SetNull on the relation. The drift check still
+//. Prisma cannot express a column list, so it declares SetNull on the relation. The drift check still
 // passes, because Prisma compares the referential action, not the column list. Each warning is listed in the migration
 // that owns the FK:
 //   DidNumber.callFlow        did_numbers       20261202090000_sprint5_fk_setnull    call_flow_id
@@ -29,13 +29,6 @@ generator client {
 // The connection URL is supplied by prisma.config.ts (DATABASE_MIGRATE_URL, the owner role).
 datasource db {
   provider = "postgresql"
-}
-
-enum SubscriptionStatus {
-  TRIALING
-  ACTIVE
-  PAST_DUE
-  CANCELED
 }
 
 enum TenantStatus {
@@ -123,7 +116,6 @@ model Tenant {
   messages               Message[]
   providerEvents         ProviderEvent[]
   numberAssignmentAudits NumberAssignmentAudit[]
-  subscription           Subscription?
 
   @@unique([id, slug])
   @@map("tenants")
@@ -612,7 +604,7 @@ model CallDisposition {
   @@map("call_dispositions")
 }
 
-// --- Sprint 9 (vault 31): billing engine. Money is integer minor units; rates are integer millicents per minute.
+// --- Sprint 9: billing engine. Money is integer minor units; rates are integer millicents per minute.
 // CHECKs, immutability and balanced journals live in migration 20261204140000_sprint9_billing (not expressible here).
 // No Prisma relation to Tenant or Cdr: their back-relation fields would edit shared models. Those links are app-enforced.
 
@@ -840,35 +832,4 @@ model NumberAssignmentAudit {
 
   @@index([tenantId, createdAt(sort: Desc)])
   @@map("number_assignment_audit")
-}
-
-/// Quote and contact requests from the public site. No tenant exists yet for a prospect, so there is no tenant_id.
-model ContactRequest {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name         String   @db.VarChar(120)
-  company      String   @db.VarChar(160)
-  email        String   @db.VarChar(254)
-  phone        String?  @db.VarChar(32)
-  message      String   @db.Text
-  sourceIpHash String?  @map("source_ip_hash") @db.VarChar(64)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@map("contact_requests")
-}
-
-/// Plan and limits for one workspace (sprint 13). Created only by public_create_workspace() or the backfill.
-model Subscription {
-  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId         String             @unique @map("tenant_id") @db.Uuid
-  planId           String             @map("plan_id") @db.VarChar(16)
-  status           SubscriptionStatus
-  maxSeats         Int?               @map("max_seats")
-  maxNumbers       Int?               @map("max_numbers")
-  trialEndsAt      DateTime?          @map("trial_ends_at") @db.Timestamptz
-  currentPeriodEnd DateTime?          @map("current_period_end") @db.Timestamptz
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@map("subscriptions")
 }

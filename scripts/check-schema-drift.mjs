@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Schema drift gate (vault 06 §1.2, spec 19 D16): the database that `prisma migrate deploy` builds must match
+// Schema drift gate: the database that `prisma migrate deploy` builds must match
 // apps/api/prisma/schema.prisma exactly.
 //
 //   SCHEMA_DRIFT_DATABASE_URL=<URL of an EMPTY database owned by azid_owner, e.g. azidtalk_shadow> \

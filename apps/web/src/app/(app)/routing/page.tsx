@@ -246,7 +246,7 @@ export default function RoutingPage() {
     setNotice(null);
     const ok = await run(() => apiClient.importOwnedNumber({ numberE164, label: 'Telnyx US' }));
     if (ok) {
-      setNotice(`Imported ${numberE164} from Telnyx and bound inbound calls to AZID TALK.`);
+      setNotice(`Imported ${numberE164} from Telnyx and bound inbound calls to ClawTalk Cloud.`);
       await onRefreshOwned();
     }
   }

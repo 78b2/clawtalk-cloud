@@ -1,4 +1,4 @@
-// Vault 06 §1.2 and spec 19 D16: a database built only by `prisma migrate deploy` must match apps/api/prisma/schema.prisma.
+//  §1.2 and spec 19 D16: a database built only by `prisma migrate deploy` must match apps/api/prisma/schema.prisma.
 // scripts/check-schema-drift.mjs runs that check. The live check needs a real, empty database owned by azid_owner,
 // so it runs only when SCHEMA_DRIFT_DATABASE_URL is set and is skipped (with a message) otherwise.
 import { describe, expect, it } from 'vitest';

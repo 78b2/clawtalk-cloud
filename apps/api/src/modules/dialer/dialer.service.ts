@@ -69,7 +69,7 @@ export function clampPauseMs(pauseSeconds: number): number {
   return Math.round(clamped * 1000);
 }
 
-/** The PSTN gateway an E.164 lead goes out through when `PSTN_GATEWAY` is unset: Telnyx (vault 43). */
+/** The PSTN gateway an E.164 lead goes out through when `PSTN_GATEWAY` is unset: Telnyx. */
 export const DEFAULT_PSTN_GATEWAY: PstnGateway = 'telnyx';
 
 /**

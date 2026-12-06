@@ -1,4 +1,4 @@
-// QA gap tests for the disposition write (Sprint 8 tasks 8.6 and 8.7, vault 30 sections 2 and 4). Real HTTP, PostgreSQL
+// QA gap tests for the disposition write (Sprint 8 tasks 8.6 and 8.7,  sections 2 and 4). Real HTTP, PostgreSQL
 // with FORCE RLS and Redis. The callback queue is replaced by a scheduler that can be made to fail, so the rollback is
 // tested for real. Covers: a failed queue write stores nothing (and the agent can record the call again), and two
 // dispositions for one call posted at the same moment store exactly one row.
@@ -32,7 +32,7 @@ function localIn(timeZone: string, ms: number): string {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
-describeRedis('gap: disposition writes are all-or-nothing and one per call (vault 30 D1, D5, section 4)', () => {
+describeRedis('gap: disposition writes are all-or-nothing and one per call', () => {
   let owner: PgPool;
   let redis: Redis;
   let app: INestApplication;

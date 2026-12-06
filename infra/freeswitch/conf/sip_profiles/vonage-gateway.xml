@@ -1,5 +1,5 @@
 <!--
-  Vonage SIP trunk (PSTN interconnect for campaign calls, Sprint 12 / vault 36). Its own profile on port 5090, so it never
+  Vonage SIP trunk (PSTN interconnect for campaign calls, Sprint 12 / ). Its own profile on port 5090, so it never
   shares the internal (5060, Kamailio) or telnyx (sip-trunk) profile.
 
   - The gateway is named `vonage`: the only gateway the API dials (`sofia/gateway/vonage/<E.164>`, closed in

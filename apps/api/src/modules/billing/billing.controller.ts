@@ -31,7 +31,7 @@ const usageQuerySchema = z
   .refine((q) => inclusiveDays(q.from, q.to) <= MAX_USAGE_RANGE_DAYS, { message: 'range is longer than 366 days' });
 
 /**
- * Billing reads for tenant administrators (Sprint 9 task 9.5, vault 31). ADMIN and above only. Tenant scope comes from the
+ * Billing reads for tenant administrators (Sprint 9 task 9.5, ). ADMIN and above only. Tenant scope comes from the
  * verified token, through the service's `withTenant` call. Balances and usage are read-only.
  */
 @Controller('billing')

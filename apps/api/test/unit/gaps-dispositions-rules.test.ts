@@ -1,8 +1,8 @@
-// QA gap test for the callback time rule (Sprint 8 task 8.7, vault 30 section 2 D3). Pure, no I/O.
+// QA gap test for the callback time rule (Sprint 8 task 8.7,  D3). Pure, no I/O.
 import { describe, expect, it } from 'vitest';
 import { validateCallbackTime } from '../../src/modules/dispositions/disposition.rules.js';
 
-describe('gap: callback time in the autumn DST overlap (vault 30 D3)', () => {
+describe('gap: callback time in the autumn DST overlap', () => {
   it('a local time that occurs twice (the repeated hour) is accepted, not refused as nonexistent, and resolves to one instant every time', () => {
     // America/New_York repeats 01:00 to 01:59 on 2026-11-01: 01:30 happens once at 05:30Z (EDT) and once at 06:30Z (EST).
     const now = Date.parse('2026-10-30T12:00:00Z');

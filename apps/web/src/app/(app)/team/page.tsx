@@ -223,7 +223,7 @@ export default function TeamPage() {
         <div className="flex items-center gap-3">
           {isAdmin ? (
             <Image
-              src="/brand/azidtalk-admin-logo.jpg"
+              src="/brand/clawtalk-logo.svg"
               alt="AzidTalk Admin"
               width={44}
               height={44}
@@ -281,7 +281,7 @@ export default function TeamPage() {
               <div className="flex items-center gap-2.5">
                 {m.role === UserRole.ADMIN || m.role === UserRole.SUPER_ADMIN ? (
                   <Image
-                    src="/brand/azidtalk-admin-logo.jpg"
+                    src="/brand/clawtalk-logo.svg"
                     alt="Admin"
                     width={32}
                     height={32}
@@ -548,7 +548,7 @@ export default function TeamPage() {
                             <div className="flex items-center gap-2.5">
                               {isRowAdmin ? (
                                 <Image
-                                  src="/brand/azidtalk-admin-logo.jpg"
+                                  src="/brand/clawtalk-logo.svg"
                                   alt={row.role}
                                   width={30}
                                   height={30}
@@ -606,7 +606,7 @@ export default function TeamPage() {
                   <div className="flex flex-col items-center text-center">
                     {selectedUser.role === UserRole.ADMIN || selectedUser.role === UserRole.SUPER_ADMIN ? (
                       <Image
-                        src="/brand/azidtalk-admin-logo.jpg"
+                        src="/brand/clawtalk-logo.svg"
                         alt="AzidTalk Admin"
                         width={64}
                         height={64}

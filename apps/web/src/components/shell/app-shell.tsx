@@ -369,8 +369,8 @@ export function AppShell({ children, softphone, currentPath = '/phone', user, on
         <div className="hidden h-16 items-center gap-2.5 border-b border-border px-4 md:flex">
           {isAdminUser ? (
             <Image
-              src="/brand/azidtalk-admin-logo.jpg"
-              alt="AZID TALK Admin"
+              src="/brand/clawtalk-logo.svg"
+              alt="ClawTalk Cloud Admin"
               width={40}
               height={40}
               unoptimized
@@ -378,11 +378,11 @@ export function AppShell({ children, softphone, currentPath = '/phone', user, on
             />
           ) : (
             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-950 p-1 shadow-xs">
-              <Image src="/brand/azidtalk-logo.png" alt="AZID TALK" width={30} height={30} unoptimized className="size-7 object-contain" />
+              <Image src="/brand/clawtalk-logo.svg" alt="ClawTalk Cloud" width={30} height={30} unoptimized className="size-7 object-contain" />
             </span>
           )}
           <div className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-extrabold tracking-tight text-foreground">AZID TALK</span>
+            <span className="block truncate text-sm font-extrabold tracking-tight text-foreground">ClawTalk Cloud</span>
             <span className="block truncate text-[11px] font-medium text-muted-foreground">
               {isAdminUser ? 'Admin Platform' : 'Cloud Telephony'}
             </span>
@@ -427,7 +427,7 @@ export function AppShell({ children, softphone, currentPath = '/phone', user, on
         <div className="hidden border-t border-border p-3 md:block">
           <div className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2 text-xs">
             <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-950 p-1">
-              <Image src="/brand/azidtalk-logo.png" alt="AZID TALK" width={24} height={24} unoptimized className="size-6 object-contain" />
+              <Image src="/brand/clawtalk-logo.svg" alt="ClawTalk Cloud" width={24} height={24} unoptimized className="size-6 object-contain" />
             </span>
             <div className="min-w-0">
               <p className="truncate font-semibold text-foreground">{isAdminUser ? 'AzidTalk Admin' : 'AzidTalk Cloud'}</p>
@@ -445,22 +445,22 @@ export function AppShell({ children, softphone, currentPath = '/phone', user, on
               <Link href="/phone" className="flex items-center gap-2 font-bold tracking-tight md:hidden">
                 <span className="inline-flex size-8 items-center justify-center rounded-lg bg-slate-950 p-1">
                   <Image
-                    src={isAdminUser ? '/brand/azidtalk-admin-logo.jpg' : '/brand/azidtalk-logo.png'}
-                    alt="AZID TALK"
+                    src={isAdminUser ? '/brand/clawtalk-logo.svg' : '/brand/clawtalk-logo.svg'}
+                    alt="ClawTalk Cloud"
                     width={24}
                     height={24}
                     unoptimized
                     className={isAdminUser ? 'size-6 rounded-full object-cover' : 'size-6 object-contain'}
                   />
                 </span>
-                <span>AZID TALK</span>
+                <span>ClawTalk Cloud</span>
               </Link>
               <div className="hidden items-center gap-2 md:flex">
                 <span className="rounded-md bg-muted/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-muted-foreground">
                   {activeNav?.group ?? 'WORKSPACE'}
                 </span>
                 <span className="text-sm font-semibold tracking-tight text-foreground">{activeNav?.label ?? 'Workspace'}</span>
-                <span className="text-xs text-muted-foreground">/ AZID TALK</span>
+                <span className="text-xs text-muted-foreground">/ ClawTalk Cloud</span>
               </div>
             </div>
 
@@ -494,7 +494,7 @@ export function AppShell({ children, softphone, currentPath = '/phone', user, on
                 <div className="flex items-center gap-2 border-l border-border pl-2.5 text-sm">
                   {isAdminUser ? (
                     <Image
-                      src="/brand/azidtalk-admin-logo.jpg"
+                      src="/brand/clawtalk-logo.svg"
                       alt="Admin"
                       width={32}
                       height={32}

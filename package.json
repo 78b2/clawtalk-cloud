@@ -21,7 +21,8 @@
     "certs:dev": "node scripts/dev-certs.mjs",
     "db:roles": "node scripts/db-roles-upgrade.mjs",
     "infra:up": "docker compose up -d --wait",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "quickstart": "node scripts/quickstart.mjs"
   },
   "devDependencies": {
     "prettier": "3.10.1",

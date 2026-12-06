@@ -18,7 +18,7 @@ const NOW = Date.parse('2026-12-03T10:00:00Z');
 const pending = { callUuid: '6f1d2c3e-4b5a-4c6d-8e7f-901234567890', campaignId: 'c', contactId: 'k' };
 
 describe('8.6 disposition codes and the dial gate', () => {
-  it('the code list is closed and exactly the six codes from the vault', () => {
+  it('the code list is closed and exactly the six codes', () => {
     expect([...DISPOSITION_CODES]).toEqual(['SALE', 'INTERESTED', 'CALLBACK', 'NOT_INTERESTED', 'DNC', 'NO_ANSWER']);
   });
 

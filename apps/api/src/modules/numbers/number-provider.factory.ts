@@ -5,7 +5,7 @@ import { TelnyxNumberProvider } from './telnyx-number-provider.js';
 import { VonageNumberProvider } from './vonage-number-provider.js';
 
 /**
- * The carrier the platform is set up to use (vault 42, Sprint 12). Naming it here does not select it: the switch
+ * The carrier the platform is set up to use. Naming it here does not select it: the switch
  * `NUMBER_PROVIDER` must still be set to this value in the environment, together with its key. Vonage and Telnyx
  * stay available behind their own switches and are never chosen by default.
  */
@@ -14,7 +14,7 @@ export const INTENDED_NUMBER_PROVIDER = 'telnyx';
 /**
  * Which provider is wired:
  * - `telnyx`: `NUMBER_PROVIDER=telnyx` AND a non-empty `TELNYX_API_KEY`. The intended carrier (see above).
- * - `vonage`: `NUMBER_PROVIDER=vonage` AND non-empty `VONAGE_API_KEY` AND `VONAGE_API_SECRET` (Sprint 12, vault 38).
+ * - `vonage`: `NUMBER_PROVIDER=vonage` AND non-empty `VONAGE_API_KEY` AND `VONAGE_API_SECRET` (Sprint 12, ).
  * - `memory`: the in-memory test double. Only when `NUMBER_PROVIDER` is unset or `memory` AND `NODE_ENV` is explicitly
  *   `development` or `test`. An unset `NODE_ENV` does not count, so a process that forgot it never gets the double.
  * - `unconfigured`: everything else (no switch in production, a carrier selected without its keys, an unknown value).

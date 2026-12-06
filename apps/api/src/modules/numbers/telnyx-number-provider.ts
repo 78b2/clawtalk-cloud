@@ -11,7 +11,7 @@ import {
 } from './number-provider.port.js';
 
 /**
- * Telnyx adapter (Sprint 9; endpoint shapes checked in Sprint 12 against the Telnyx API v2 OpenAPI reference, vault 42).
+ * Telnyx adapter (Sprint 9; endpoint shapes checked in Sprint 12 against the Telnyx API v2 OpenAPI reference, ).
  * Selected only by `NUMBER_PROVIDER=telnyx` AND a non-empty `TELNYX_API_KEY` (see `number-provider.factory.ts`). With an
  * empty key every method refuses before any network I/O. No test calls the live API: the shapes below come from the public
  * reference and stay unverified against a live account until the user supplies a key.

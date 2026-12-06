@@ -1,4 +1,4 @@
-// QA gap tests for Do-Not-Call flags on stored contacts (Sprint 8 tasks 8.2 and 8.9, vault 28 section 5). Real HTTP,
+// QA gap tests for Do-Not-Call flags on stored contacts (Sprint 8 tasks 8.2 and 8.9, ). Real HTTP,
 // PostgreSQL with FORCE RLS and Redis. Covers: removing a tenant-wide DNC entry does not restore the contacts it flagged, and
 // a campaign DNC entry flags only the contacts of its own campaign.
 import 'reflect-metadata';
@@ -19,7 +19,7 @@ const DID_A_ON = '20000000-0000-4000-8000-000000000001';
 const MAPPING = { phone: 'phone', firstName: 'first', lastName: 'last', custom: { budget: 'budget' } };
 const HEADER = 'phone,first,last,budget';
 
-describeRedis('gap: DNC flags on stored contacts (vault 28 section 5)', () => {
+describeRedis('gap: DNC flags on stored contacts', () => {
   let owner: PgPool;
   let redis: Redis;
   let app: INestApplication;
@@ -104,7 +104,7 @@ describeRedis('gap: DNC flags on stored contacts (vault 28 section 5)', () => {
     return rows[0]?.status;
   }
 
-  it('removing a tenant-wide DNC entry does not restore the contacts it flagged (vault 28 section 5)', async () => {
+  it('removing a tenant-wide DNC entry does not restore the contacts it flagged', async () => {
     const admin = await login(fx.A.admin.email, '198.51.100.80');
     const campaign = await createCampaign(admin);
     const up = (await upload(admin, campaign.id, `${HEADER}\n+15550000001,a,b,1\n+15550000002,c,d,2\n`)).body as ContactImportResult;

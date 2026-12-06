@@ -6,9 +6,6 @@ import { DisabledPaymentAdapter, PAYMENT_ADAPTER } from './payment-adapter.js';
 import { RatingService } from './rating.service.js';
 import { readRatingSchedulerConfig } from './rating-scheduler.js';
 import { RATING_SCHEDULER_CONFIG, RatingSchedulerService } from './rating-scheduler.service.js';
-import { SubscriptionController } from './subscription.controller.js';
-import { SubscriptionService } from './subscription.service.js';
-import { SubscriptionSweepService } from './subscription-sweep.service.js';
 
 /**
  * Billing engine (Sprint 9, completed in Sprint 12). The payment adapter is bound to `DisabledPaymentAdapter`: no money moves
@@ -20,7 +17,7 @@ import { SubscriptionSweepService } from './subscription-sweep.service.js';
  * - `BillingService` is exported. The telephony code calls `assertCanPlaceOutbound` on it before a PSTN OUTBOUND originate.
  */
 @Module({
-  controllers: [BillingController, SubscriptionController],
+  controllers: [BillingController],
   providers: [
     BillingService,
     RatingService,
@@ -28,9 +25,7 @@ import { SubscriptionSweepService } from './subscription-sweep.service.js';
     { provide: PAYMENT_ADAPTER, useClass: DisabledPaymentAdapter },
     { provide: RATING_SCHEDULER_CONFIG, useFactory: () => readRatingSchedulerConfig(process.env) },
     RatingSchedulerService,
-    SubscriptionService,
-    SubscriptionSweepService,
   ],
-  exports: [BillingService, RatingService, InvoiceService, SubscriptionService],
+  exports: [BillingService, RatingService, InvoiceService],
 })
 export class BillingModule {}

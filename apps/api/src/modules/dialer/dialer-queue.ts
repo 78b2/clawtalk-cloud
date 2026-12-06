@@ -63,7 +63,7 @@ function assertMs(value: number): void {
 }
 
 /**
- * The Redis power-dialer queue (vault 07_Redis_Realtime_Presence §3). Keys are namespaced by tenant and campaign:
+ * The Redis power-dialer queue. Keys are namespaced by tenant and campaign:
  * `dialer:{tenant}:{campaign}` (the queue), `…:inflight` (leases), `…:state`, `…:session:{agentUserId}`.
  * Every command here is one atomic Redis operation, so concurrent workers can never receive the same contact.
  */

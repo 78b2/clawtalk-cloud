@@ -79,8 +79,8 @@ function LoginForm() {
             <div className="space-y-4">
               <div className="flex items-center gap-4">
                 <Image
-                  src="/brand/azidtalk-logo.png"
-                  alt="AZID TALK"
+                  src="/brand/clawtalk-logo.svg"
+                  alt="ClawTalk Cloud"
                   width={132}
                   height={132}
                   unoptimized
@@ -88,7 +88,7 @@ function LoginForm() {
                   className="h-28 w-28 shrink-0 object-contain drop-shadow-[0_0_24px_rgba(56,189,248,0.35)]"
                 />
                 <div>
-                  <span className="block text-3xl font-bold tracking-tight text-white">AZID TALK</span>
+                  <span className="block text-3xl font-bold tracking-tight text-white">ClawTalk Cloud</span>
                   <span className="mt-1 block text-xs font-medium text-sky-300">Unified Voice &amp; Routing Platform</span>
                 </div>
               </div>
@@ -121,9 +121,9 @@ function LoginForm() {
           <header className="mb-6 space-y-1.5">
             <div className="mb-3 flex items-center gap-2.5 lg:hidden">
               <span className="inline-flex items-center justify-center rounded-xl bg-slate-950 p-1.5 shadow-xs">
-                <Image src="/brand/azidtalk-logo.png" alt="AZID TALK" width={36} height={36} unoptimized className="size-8 object-contain" />
+                <Image src="/brand/clawtalk-logo.svg" alt="ClawTalk Cloud" width={36} height={36} unoptimized className="size-8 object-contain" />
               </span>
-              <span className="text-lg font-bold tracking-tight">AZID TALK</span>
+              <span className="text-lg font-bold tracking-tight">ClawTalk Cloud</span>
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
             <p className="text-sm text-muted-foreground">Sign in to your agent or administrator workspace.</p>

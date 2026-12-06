@@ -9,7 +9,6 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { SubscriptionService } from '../billing/subscription.service.js';
 import type { DidNumberRecord, InventoryNumber, NumberPreviewResponse, OwnedCarrierNumber } from '@azidtalk/shared-types';
 import { z } from 'zod';
 import { PrismaService } from '../../database/prisma.service.js';
@@ -116,7 +115,6 @@ export class NumbersInventoryService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(NUMBER_PROVIDER) private readonly provider: NumberProvider,
     @Inject(ConfirmationTokens) private readonly tokens: ConfirmationTokens,
-    @Inject(SubscriptionService) private readonly subscriptions: SubscriptionService,
   ) {}
 
   async search(query: unknown): Promise<InventoryNumber[]> {
@@ -157,7 +155,6 @@ export class NumbersInventoryService {
     try {
       const row = await this.prisma.forCurrentTenant(async (tx) => {
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { slug: true } });
-        await this.subscriptions.assertNumberAvailable(tx);
         const created = await tx.didNumber.create({
           data: {
             tenantId,
@@ -211,7 +208,6 @@ export class NumbersInventoryService {
     try {
       return await this.prisma.forCurrentTenant(async (tx) => {
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { slug: true } });
-        await this.subscriptions.assertNumberAvailable(tx);
         // Insert first: a number another tenant already has fails on the unique index, before any carrier call.
         const row = await tx.didNumber.create({
           data: { tenantId, tenantSlug: tenant.slug, number, enabled: true },

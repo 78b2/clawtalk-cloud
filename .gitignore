@@ -24,3 +24,7 @@ apps/api/src/generated/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local AI tooling: not part of the published project
+.claude/
+CLAUDE.md

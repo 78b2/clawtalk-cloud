@@ -1,5 +1,4 @@
 import { Logger, Module } from '@nestjs/common';
-import { BillingModule } from '../billing/billing.module.js';
 import type { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../../redis/redis.constants.js';
 import { ConfirmationTokens, RedisOrderTokenStore, type OrderTokenStore } from './confirmation-tokens.js';
@@ -14,7 +13,6 @@ import { NumbersInventoryService } from './numbers-inventory.service.js';
  * the mode and, when a provider is refused, the names of the missing variables. It never logs a value.
  */
 @Module({
-  imports: [BillingModule],
   controllers: [NumbersInventoryController, NumberReleaseController],
   providers: [
     {

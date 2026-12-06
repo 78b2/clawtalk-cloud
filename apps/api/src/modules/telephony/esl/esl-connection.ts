@@ -21,7 +21,7 @@ export const ESL_EVENTS = [
 ] as const;
 const ESL_SUBSCRIPTION = `event json ${ESL_EVENTS.join(' ')}`;
 /**
- * Events a playback waiter needs on top of the six above (Sprint 12, vault 36). They are added by a second `event json`
+ * Events a playback waiter needs on top of the six above (Sprint 12, ). They are added by a second `event json`
  * only when a playback starts, so the default subscription and its acknowledgement are unchanged.
  */
 export const EXTRA_ESL_EVENTS = ['PLAYBACK_STOP'] as const;

@@ -15,7 +15,6 @@ apps/api/src/generated
 
 .git
 .github
-AZID_TALK_VAULT
 
 # Keep tests/package.json so the workspace still matches pnpm-lock.yaml inside the image.
 tests/**

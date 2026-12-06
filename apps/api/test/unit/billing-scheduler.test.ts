@@ -1,4 +1,4 @@
-// Sprint 12 (vault 38): the rating scheduler. A pass rates every tenant once through RatingService's idempotent contract.
+// Sprint 12: the rating scheduler. A pass rates every tenant once through RatingService's idempotent contract.
 // These tests use fake ports only: no database, no network, no money moved.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantId } from '../../src/database/tenant-id.js';

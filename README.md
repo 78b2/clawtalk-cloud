@@ -1,130 +1,83 @@
-# ☁️📞 CALL & contact center  — clawtalk-cloud
+# ☁️📞 ClawTalk Cloud
 
-**An open-source, web-based cloud contact center.** Business phone numbers, a browser softphone, visual call flows, ring groups, voicemail, a live wallboard, outbound campaigns, SMS and WhatsApp in one multi-tenant web app. No desk phones, no installed apps.
+**A free, open-source, self-hosted alternative to CloudTalk and other cloud contact center software.** Phone numbers, a browser softphone, visual call flows, ring groups, voicemail, a live wallboard, outbound campaigns and messaging, all in one web app. Your team needs only a browser: no desk phones and no app installs.
 
-![Stack](https://img.shields.io/badge/NestJS-API-E0234E) ![Next.js](https://img.shields.io/badge/Next.js-Web-000000) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-RLS-336791) ![FreeSWITCH](https://img.shields.io/badge/FreeSWITCH-media-2B8DD6) ![Kamailio](https://img.shields.io/badge/Kamailio-SIP%20over%20WSS-4C8C2B) ![AI](https://img.shields.io/badge/AI-none-success)
+![Landing page](docs/screenshots/landing.png)
 
-> ⚠️ **Status:** the platform is built and tested locally, but it is **not yet launched**. See [Status](#-status) for what is still missing.
+> ⚠️ **Status:** works for development and testing on your own computer. Production hardening and a deployment guide are still to come. See [Status](#-status).
 
 ---
 
-## 📸 Screenshots
+## ✨ What you get
 
-### 🌐 Public website
+| | Feature | What it does |
+|---|---|---|
+| 📞 | **Browser softphone** | Agents call and receive from the browser, over secure SIP. |
+| 🧭 | **Visual call flows** | Drag and drop greetings, menus, business hours and ring groups. |
+| 👥 | **Team routing** | Several agents share one number, and calls ring them in the order you set. |
+| 🔢 | **Phone numbers** | Buy or import numbers through Telnyx, and send each one to a call flow. |
+| 📊 | **Live wallboard** | See who is available, who is on a call, and how long callers wait. |
+| 📣 | **Outbound campaigns** | Upload contacts, respect do-not-call lists, and dial from one queue. |
+| 💬 | **Inbox** | SMS and WhatsApp conversations in one place. |
+| 🎧 | **Supervisor tools** | Listen, whisper or join a live call. |
+| 🏢 | **Isolated workspaces** | Each company's data is separated inside the database. |
+| 🚫 | **No AI** | Routing and dialing are rules-based and predictable. |
 
+---
 
-| Security | Sign-up |
+## ❓ Common questions
+
+- **Is it an open-source alternative to CloudTalk?** Yes. It covers many of the same core features (business numbers, browser calling, call flows, wallboard, campaigns) as software you run yourself under the MIT License. It is not made by or affiliated with CloudTalk.
+- **Is it free?** The software is free with no per-seat fee. You pay your phone carrier for numbers and minutes, and your own hosting.
+- **Where do phone numbers come from?** From Telnyx. See the [phone numbers guide](docs/phone-numbers.md).
+- **Does it use AI?** No. Routing and dialing follow rules you set.
+
+## 📸 Screens
+
+| Dialer | Call flows |
 |---|---|
-| ![Security page](docs/screenshots/security.png) | ![Sign-up](docs/screenshots/signup.png) |
+| ![Dialer](docs/screenshots/app-phone.png) | ![Call flows](docs/screenshots/app-flows.png) |
 
-| Request a quote | About |
+| Wallboard | Numbers |
 |---|---|
-| ![Contact form](docs/screenshots/contact.png) | ![About](docs/screenshots/about.png) |
+| ![Wallboard](docs/screenshots/app-wallboard.png) | ![Numbers](docs/screenshots/app-numbers.png) |
 
-### 🖥️ Workspace app (signed in)
-
-| 📞 Dialer & phone | 📊 Wallboard |
-|---|---|
-| ![Dialer](docs/screenshots/app-phone.png) | ![Wallboard](docs/screenshots/app-wallboard.png) |
-
-| 🧭 Call flows (visual IVR) | 🔢 Number shop |
-|---|---|
-| ![Call flows](docs/screenshots/app-flows.png) | ![Numbers](docs/screenshots/app-numbers.png) |
-
-| 💬 Inbox | 👥 Users & roles |
+| Inbox | Team |
 |---|---|
 | ![Inbox](docs/screenshots/app-inbox.png) | ![Team](docs/screenshots/app-team.png) |
 
-| 💳 Billing & plan | ✅ Setup checklist |
-|---|---|
-| ![Billing](docs/screenshots/app-billing.png) | ![Onboarding](docs/screenshots/app-onboarding.png) |
+---
+
+## 🚀 Start here
+
+1. 🧰 **[Install and run it →](docs/getting-started.md)** — one command (`pnpm quickstart`), about 10 minutes the first time.
+2. 📞 **[Connect a phone number →](docs/phone-numbers.md)** — how to get a number from Telnyx and make it ring your team.
+3. ⚙️ **[Settings reference →](docs/configuration.md)** — what every setting in `.env` does.
+4. 🛠️ **[Troubleshooting →](docs/troubleshooting.md)** — fixes for the problems people hit most.
 
 ---
 
-## ✨ Features
-
-- 📞 **Browser softphone (WebRTC, SIP.js)** — agents call and receive from the browser, HD audio over SIP-over-WSS.
-- 🧭 **Visual call flows** — drag-and-drop greetings, menus, business hours, ring groups and voicemail, with versions and restore.
-- 👥 **Team routing** — several agents share one number; ring groups ring in the order you set.
-- 🔢 **Phone numbers** — search, order, import and release numbers; each number is assigned to one workspace.
-- 📊 **Live wallboard and reports** — who is available, who is on a call, queue waits, agent and peak-hour reports.
-- 📣 **Outbound campaigns** — contact lists, do-not-call lists, a power dialer, dispositions and callbacks.
-- 💬 **Inbox** — SMS and WhatsApp conversations (Telnyx, Vonage, and Meta WhatsApp Cloud API adapters).
-- 🎧 **Supervisor tools** — listen, whisper and barge on live calls.
-- 🏢 **Multi-tenant by design** — every tenant table uses PostgreSQL **row-level security (FORCE RLS)**.
-- 💳 **Plans and limits** — Starter and Business plans with seat and number limits; trial-expiry suspension.
-- 🔐 **Security** — rate limits, hashed IP addresses on public forms, audit log, role-based access, short-lived SIP credentials.
-- 🚫 **Zero AI** — every routing and dialing decision is deterministic and rules-based.
-
----
-
-## 🏗️ Architecture
+## 🏗️ How it fits together
 
 ```mermaid
 flowchart LR
-  Browser["🌐 Browser<br/>Next.js + SIP.js"] -- "HTTPS / WSS" --> Edge
-  subgraph Edge["Edge"]
-    Kamailio["Kamailio<br/>SIP over WSS 7443"]
-    Coturn["coturn<br/>TURN"]
-  end
-  Kamailio --> FreeSWITCH["FreeSWITCH<br/>media + ESL"]
-  Coturn --- Browser
-  FreeSWITCH <-- "ESL" --> API["NestJS API"]
-  Browser -- "REST" --> API
-  API --> PG[("PostgreSQL<br/>FORCE RLS")]
-  API --> Redis[("Redis<br/>rate limits, queues")]
-  API --> CH[("ClickHouse<br/>call records")]
-  API --> S3[("Garage S3<br/>recordings, voicemail")]
-  FreeSWITCH -- "SIP trunk" --> Telnyx["☎️ Telnyx SIP trunk"]
+  Browser["🌐 Browser"] -- "web + softphone" --> Web["Web app"]
+  Browser -- "calls (secure SIP)" --> Edge["SIP edge"]
+  Web --> API["API"]
+  Edge --> Media["Call engine"]
+  Media <--> API
+  Media -- "SIP trunk" --> Carrier["☎️ Telnyx"]
+  API --> DB[("PostgreSQL")]
+  API --> Cache[("Redis")]
 ```
 
-| Layer | Tech |
+| Part | Built with |
 |---|---|
-| 🧠 API | NestJS 12, Prisma 7, zod, argon2id |
-| 🗄️ Data | PostgreSQL 18 (RLS), Redis, ClickHouse, Garage (S3) |
-| 🖥️ Web | Next.js 16 (App Router), React 19, Tailwind 4, SIP.js 0.21, React Flow |
-| 📡 Telephony | FreeSWITCH 1.11, Kamailio 6, rtpengine, coturn |
-| 🧪 Tests | Vitest (unit, integration, smoke), Playwright (end-to-end) |
-
----
-
-## 🚀 Quick start (development)
-
-> These steps come from the repo's scripts. A full run from a clean machine has not been verified end to end yet.
-
-**You need:** Node 26.13.1 (see `.nvmrc`), pnpm 12, Docker Desktop, and `mkcert` for the local TLS certificate.
-
-```powershell
-pnpm install
-```
-
-```powershell
-pnpm env:init
-```
-
-```powershell
-pnpm certs:dev
-```
-
-```powershell
-pnpm infra:up
-```
-
-Create the database schema (run from `apps/api`, so the env file loads):
-
-```powershell
-cd apps/api
-node --env-file=../../.env node_modules/prisma/build/index.js migrate deploy
-cd ../..
-```
-
-Start everything:
-
-```powershell
-pnpm dev
-```
-
-Then open **http://localhost:3000**. The API listens on **http://localhost:4000**.
+| 🖥️ Web app | Next.js, React, SIP.js |
+| 🧠 API | NestJS, Prisma |
+| 🗄️ Data | PostgreSQL, Redis, ClickHouse |
+| 📡 Calls | FreeSWITCH, Kamailio, coturn |
+| 🧪 Tests | Vitest, Playwright |
 
 ---
 
@@ -132,51 +85,34 @@ Then open **http://localhost:3000**. The API listens on **http://localhost:4000*
 
 ```powershell
 pnpm test:unit
-```
-
-```powershell
 pnpm test:int
 ```
 
-```powershell
-pnpm test:smoke
-```
-
-Integration tests run against a separate `azidtalk_test` database as the runtime role, so they also check the grants and RLS policies.
-
 ---
 
-## 🔐 Security notes
+## 🔐 Security
 
-- 🔑 Secrets live only in `.env` (git-ignored). `.env.example` contains placeholders only; `pnpm env:init` generates the random secrets.
-- 🧱 Tenant isolation is enforced in PostgreSQL, not only in application code.
-- 🧾 Administrative actions are written to an audit log.
-- 🛡️ Report vulnerabilities privately before public disclosure (a security contact is still to be set up).
+Read [SECURITY.md](SECURITY.md) to report a problem privately. The controls in the code are listed in the app's **Security** page.
 
 ---
 
 ## 📋 Status
 
-**Built and tested locally**
-- ✅ Core platform (sprints 1–12): API, web app, telephony, billing ledger, reports, supervisor, automations
-- ✅ Public website, RFQ form, self-serve signup with a 14-day trial
-- ✅ Plan seat and number limits, trial-expiry suspension
-- ✅ Setup checklist and WhatsApp channel status
+**Working in development**
+- ✅ Calling, call flows, ring groups, voicemail, wallboard, reports, supervisor tools
+- ✅ Number search, purchase and import through Telnyx
+- ✅ Messaging inbox (SMS, WhatsApp with Meta credentials)
+- ✅ Setup checklist
 
-**Not done yet**
-- ⏳ Payment gateway (needs a provider account and keys)
-- ⏳ WhatsApp Business verification and 10DLC SMS registration in the US (done by the account owner)
-- ⏳ Inbound call test with a live Telnyx number
-- ⏳ Legal pages (Terms, Privacy, Call Recording Notice) are drafts and need lawyer review
-- ⏳ Full button-by-button audit of the workspace app
-
----
-
-## 📚 Documentation
-
+**Still to do**
+- ⏳ Production deployment guide (domain, HTTPS, backups)
+- ⏳ Inbound test call on a live Telnyx number
+- ⏳ Full button-by-button review of every page
 
 ---
 
 ## 📄 License
 
-Released under the **MIT License**. See [`LICENSE`](LICENSE).
+© 2026 **Jawad**. Released under the **MIT License**. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md) for the owner, contact details and the rules on the name and logo.
+
+For custom development or a new project, contact **Jawad** at jawadalsaffarini@gmail.com or +962 79 039 3972.

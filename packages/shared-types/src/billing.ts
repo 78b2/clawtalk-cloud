@@ -1,5 +1,5 @@
 /**
- * Billing engine contracts (Sprint 9, vault 31). Money is always an integer count of minor units (cents).
+ * Billing engine contracts (Sprint 9, ). Money is always an integer count of minor units (cents).
  * Per-minute rates are integer millicents per minute (1 minor unit = 1000 millicents). No floats cross the wire.
  */
 

@@ -1,4 +1,4 @@
-// Sprint 12 / vault 43: the dialer's PSTN gateway. An E.164 campaign call goes out through `telnyx` by default, the
+// Sprint 12 / : the dialer's PSTN gateway. An E.164 campaign call goes out through `telnyx` by default, the
 // gateway is chosen from the closed list by PSTN_GATEWAY, and the outbound policy (spend cap) is checked before the
 // originate. Real DialerService and EslCommands over a stub transport, fake timers, in-memory queue. No carrier.
 import { randomUUID } from 'node:crypto';
@@ -77,7 +77,7 @@ class MemoryQueue {
   }
 }
 
-describe('Telnyx gateway: the dialer places PSTN calls through the closed-list gateway (vault 43)', () => {
+describe('Telnyx gateway: the dialer places PSTN calls through the closed-list gateway', () => {
   let tenant: TenantId;
   let campaignId: string;
   let agentId: string;

@@ -1,4 +1,4 @@
-// QA gap tests for the billing engine under concurrency (Sprint 9, vault 31 sections 3, 4 and 5). The existing engine tests
+// QA gap tests for the billing engine under concurrency (Sprint 9,  sections 3, 4 and 5). The existing engine tests
 // run one call at a time. These run racing workers against real PostgreSQL: concurrent rating runs book each CDR once,
 // concurrent invoice runs invoice each usage line once, and a payment reference reported twice at once books once.
 import { randomUUID } from 'node:crypto';
@@ -21,7 +21,7 @@ const RATES = [
   { direction: 'OUTBOUND' as const, prefix: '1', rateMillicentsPerMin: 1210, effectiveFrom: '2026-01-01' },
 ];
 
-describeDb('gap: the billing engine under concurrent workers (vault 31)', () => {
+describeDb('gap: the billing engine under concurrent workers', () => {
   let owner: PgPool;
   let prisma: PrismaService;
   let seed: Seed;

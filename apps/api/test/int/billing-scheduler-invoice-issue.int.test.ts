@@ -1,4 +1,4 @@
-// Sprint 12 (vault 38): POST /billing/invoices/issue. ADMIN and above, tenant scoped by the verified token. The endpoint rates
+// Sprint 12: POST /billing/invoices/issue. ADMIN and above, tenant scoped by the verified token. The endpoint rates
 // pending CDRs first, then issues the period through the existing immutable invoice rules: each usage line is invoiced once,
 // and a repeated call for the same period issues nothing new.
 import 'reflect-metadata';

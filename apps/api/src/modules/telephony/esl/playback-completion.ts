@@ -1,5 +1,5 @@
 /**
- * Playback completion (Sprint 12, vault 36): tells when a `uuid_broadcast ... bleg` prompt has finished on the lead leg of
+ * Playback completion (Sprint 12, ): tells when a `uuid_broadcast ... bleg` prompt has finished on the lead leg of
  * an agent call, so the voicemail drop can hang up the agent leg only after the message has played.
  *
  * Keyed on the channel UUID. The lead leg carries `variable_azid_call_id` (the agent call id, set by the PSTN originate's

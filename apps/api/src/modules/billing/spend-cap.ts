@@ -1,7 +1,7 @@
 /**
- * Spend cap rule (Sprint 9, vault 31). A tenant with a cap set may not place new OUTBOUND calls once the amount it owes
+ * Spend cap rule (Sprint 9, ). A tenant with a cap set may not place new OUTBOUND calls once the amount it owes
  * (the RECEIVABLE balance) reaches the cap. `assertCanPlaceOutbound` is the entry point for the telephony code; it is
- * not wired into the live call path in Sprint 9 (follow-up, see the vault note).
+ * not wired into the live call path in Sprint 9 (follow-up).
  */
 
 export class SpendCapReachedError extends Error {

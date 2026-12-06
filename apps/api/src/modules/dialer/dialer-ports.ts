@@ -73,7 +73,7 @@ export abstract class DncChecker {
 }
 
 /**
- * The outbound spend cap, checked before every PSTN originate (vault 31). Bound to `BillingService.assertCanPlaceOutbound`
+ * The outbound spend cap, checked before every PSTN originate. Bound to `BillingService.assertCanPlaceOutbound`
  * by `BillingOutboundPolicy`. A throw (`SpendCapReachedError`) means the call is not placed.
  */
 export abstract class OutboundPolicy {

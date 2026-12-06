@@ -66,18 +66,6 @@ import type {
   VolumeReportResponse,
 } from '@azidtalk/shared-types';
 
-/** The workspace plan and usage (GET /billing/subscription). Limits are null when the plan has none. */
-export interface SubscriptionSummary {
-  planId: 'starter' | 'business' | 'enterprise' | null;
-  status: 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | null;
-  maxSeats: number | null;
-  maxNumbers: number | null;
-  seatsUsed: number;
-  numbersUsed: number;
-  trialEndsAt: string | null;
-  currentPeriodEnd: string | null;
-}
-
 /** Messaging channel readiness: which server settings are still missing. Names only, never values. */
 export interface MessagingChannelStatus {
   whatsapp: { provider: 'disabled' | 'meta'; configured: boolean; missing: string[] };
@@ -290,10 +278,6 @@ export class ApiClient {
 
   billingInvoices(): Promise<InvoiceRecord[]> {
     return this.request('GET', '/billing/invoices');
-  }
-
-  billingSubscription(): Promise<SubscriptionSummary> {
-    return this.request('GET', '/billing/subscription');
   }
 
   /** Messaging channel readiness (names of missing server settings only). Administrators. */

@@ -1,5 +1,5 @@
 // Wallboard widget order (Sprint 7, task 7.9). Pure helpers, so the storage rules are unit tested without a DOM.
-// The order is saved per user in the browser's localStorage. Server-side saving is a follow-up (vault note 27).
+// The order is saved per user in the browser's localStorage. Server-side saving is a follow-up.
 // Every storage access is wrapped: a blocked, full or corrupt store falls back to the default order and never throws.
 
 export const WIDGET_IDS = ['card-waiting', 'card-sla', 'card-avg', 'card-abandon', 'agents', 'feed'] as const;

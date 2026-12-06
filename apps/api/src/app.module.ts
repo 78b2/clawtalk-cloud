@@ -18,8 +18,6 @@ import { RoutingModule } from './modules/routing/routing.module.js';
 import { SupervisorModule } from './modules/supervisor/supervisor.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { DevTelephonyModule, isDevCredentialIssuerEnabled } from './modules/telephony/dev/dev-telephony.module.js';
-import { PublicContactModule } from './modules/public-contact/public-contact.module.js';
-import { PublicSignupModule } from './modules/public-signup/public-signup.module.js';
 import { EslModule } from './modules/telephony/esl/esl.module.js';
 import { TelephonyModule } from './modules/telephony/telephony.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -66,8 +64,6 @@ import { ObservabilityModule } from './common/observability/observability.module
     AuditModule,
     ObservabilityModule,
     ...(isDevCredentialIssuerEnabled() ? [DevTelephonyModule] : []),
-    PublicContactModule,
-    PublicSignupModule,
   ],
 })
 export class AppModule {}

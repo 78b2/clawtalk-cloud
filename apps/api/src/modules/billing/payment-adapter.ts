@@ -1,5 +1,5 @@
 /**
- * Payment adapter interface (Sprint 9, vault 31). The only implementation shipped is `DisabledPaymentAdapter`, which
+ * Payment adapter interface (Sprint 9, ). The only implementation shipped is `DisabledPaymentAdapter`, which
  * refuses every charge. Real providers need the user's payment-provider account and are a later step. Tests use the
  * in-memory double in apps/api/test/helpers/in-memory-payment-adapter.ts, which moves no money.
  */

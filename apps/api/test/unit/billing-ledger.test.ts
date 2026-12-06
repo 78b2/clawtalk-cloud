@@ -1,4 +1,4 @@
-// Sprint 9 task 9.4 (vault 31): double-entry ledger invariants and the spend-cap rule. Pure functions, no database.
+// Sprint 9 task 9.4: double-entry ledger invariants and the spend-cap rule. Pure functions, no database.
 // The random usage sets use a seeded PRNG so a failure is reproducible.
 import { describe, expect, it } from 'vitest';
 import { accountBalances, isBalanced, netOf, paymentJournal, usageJournal, type JournalEntry } from '../../src/modules/billing/billing-ledger.js';

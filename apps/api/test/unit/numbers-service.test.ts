@@ -115,7 +115,7 @@ function harness(opts: { seed?: InventoryNumber[]; db?: Parameters<typeof fakeDb
   const provider = new InMemoryNumberProvider(opts.seed ?? [number('+15550100'), number('+15550101')]);
   const tokens = new ConfirmationTokens(new MemoryOrderTokenStore(clock), clock);
   const db = fakeDb(opts.db);
-  const service = new NumbersInventoryService(db.prisma as never, provider, tokens, { assertNumberAvailable: async () => undefined } as never);
+  const service = new NumbersInventoryService(db.prisma as never, provider, tokens);
   return { service, provider, tokens, db, advance: (ms: number) => (now += ms), at: () => now };
 }
 

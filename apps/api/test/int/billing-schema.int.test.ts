@@ -1,4 +1,4 @@
-// Sprint 9 (vault 31): billing tables. FORCE RLS per tenant, CHECK constraints, balanced journals enforced at COMMIT,
+// Sprint 9: billing tables. FORCE RLS per tenant, CHECK constraints, balanced journals enforced at COMMIT,
 // immutable usage/ledger/invoice rows (trigger, also for the owner), per-tenant invoice numbers, and grants to azid_app.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';

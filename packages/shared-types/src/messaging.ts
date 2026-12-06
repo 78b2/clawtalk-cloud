@@ -26,7 +26,7 @@ export const MESSAGE_BODY_MAX_CHARS = 1600;
 export const WHATSAPP_SERVICE_WINDOW_HOURS = 24;
 
 export interface WhatsAppTemplateDefinition {
-  /** The approved Meta template name. The user supplies the approved names (see the Sprint 10 vault note). */
+  /** The approved Meta template name. The user supplies the approved names. */
   readonly id: string;
   readonly language: string;
   /** Number of `{{n}}` placeholders, numbered from 1. */

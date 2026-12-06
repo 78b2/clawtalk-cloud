@@ -1,4 +1,4 @@
-// Sprint 12 (vault 38): the Vonage Numbers adapter. Disabled unless NUMBER_PROVIDER=vonage AND VONAGE_API_KEY AND
+// Sprint 12: the Vonage Numbers adapter. Disabled unless NUMBER_PROVIDER=vonage AND VONAGE_API_KEY AND
 // VONAGE_API_SECRET are set. Every request goes through a stubbed fetch; no test reaches Vonage, and no test buys,
 // cancels or pays for a number. The key and secret below are test-only constants.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

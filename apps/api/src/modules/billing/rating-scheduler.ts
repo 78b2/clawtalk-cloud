@@ -1,7 +1,7 @@
 import type { TenantId } from '../../database/tenant-id.js';
 
 /**
- * The rating scheduler (Sprint 12, vault 38). A pass rates every tenant's new CDRs once, by calling the same idempotent
+ * The rating scheduler (Sprint 12, ). A pass rates every tenant's new CDRs once, by calling the same idempotent
  * `RatingService.rateNewCdrs` that the endpoint uses. Safe to repeat and to run in parallel:
  * - `usage_lines.cdr_id` is UNIQUE and the insert is `ON CONFLICT DO NOTHING`, so a CDR is never booked twice;
  * - `RatingService` takes a transaction-scoped advisory lock per tenant and batch, so two replicas do not rate the same

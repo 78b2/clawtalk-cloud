@@ -1,7 +1,7 @@
 /**
- * Sprint 12 audit trail (vault 39_Sprint_12_Audit_And_Observability). Closed lists only: a new action or target type
+ * Sprint 12 audit trail. Closed lists only: a new action or target type
  * is a contract change that also needs a migration (the `audit_events_action_closed` and `audit_events_entity_type_closed`
- * CHECK constraints) and a note in the vault.
+ * CHECK constraints) and a note.
  */
 
 /** Every audited action. The database CHECK constraint must list exactly these values (an int test compares them). */

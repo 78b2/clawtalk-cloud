@@ -1,4 +1,4 @@
-// Sprint 12 (vault 38): the rating scheduler against Postgres. Two scheduler instances (two API replicas) run at the same
+// Sprint 12: the rating scheduler against Postgres. Two scheduler instances (two API replicas) run at the same
 // time. The usage lines and the ledger must come out exactly as if one pass had run once: each CDR is rated once.
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaService } from '../../src/database/prisma.service.js';

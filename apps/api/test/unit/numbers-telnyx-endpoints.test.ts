@@ -1,4 +1,4 @@
-// Sprint 12 (vault 42): the Telnyx adapter against the endpoint shapes of the Telnyx API v2 reference (checked 2026-12-03:
+// Sprint 12: the Telnyx adapter against the endpoint shapes of the Telnyx API v2 reference (checked 2026-12-03:
 // GET /available_phone_numbers, POST /number_orders, GET /phone_numbers, DELETE /phone_numbers/{id}).
 // Every request goes through an injected fetch stub. No test reaches the network, and no number is bought or released.
 import { randomUUID } from 'node:crypto';
@@ -299,7 +299,7 @@ describe('the order path needs the single-use confirmation token, with the real 
     const now = 1_800_000_000_000;
     const clock = () => now;
     const tokens = new ConfirmationTokens(new MemoryOrderTokenStore(clock), clock);
-    const service = new NumbersInventoryService(fakePrisma() as never, provider, tokens, { assertNumberAvailable: async () => undefined } as never);
+    const service = new NumbersInventoryService(fakePrisma() as never, provider, tokens);
     return { service, calls: carrierStub.calls };
   }
 

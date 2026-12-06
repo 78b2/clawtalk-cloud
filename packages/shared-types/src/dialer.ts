@@ -1,5 +1,5 @@
 /**
- * Sprint 8 power dialer contracts (vault 11_Power_Dialer_Workspace, 07_Redis_Realtime_Presence §3.1). Types and
+ * Sprint 8 power dialer contracts. Types and
  * constants only: no runtime dependencies, safe to import from the browser and from Node.
  */
 

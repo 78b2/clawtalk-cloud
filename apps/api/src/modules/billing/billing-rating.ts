@@ -1,7 +1,7 @@
 import type { CallDirection, RatingStatus } from '@azidtalk/shared-types';
 
 /**
- * Deterministic rating (Sprint 9, vault 31). No model, no heuristics: a longest-prefix lookup and integer arithmetic.
+ * Deterministic rating (Sprint 9, ). No model, no heuristics: a longest-prefix lookup and integer arithmetic.
  *
  * Units: a rate is millicents per minute (1 minor unit = 1000 millicents). The charge for `billedSec` seconds is
  * ceil(billedSec * rateMillicentsPerMin / 60000) minor units, computed with BigInt so it never becomes a float.

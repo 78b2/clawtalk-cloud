@@ -1,4 +1,4 @@
--- Sprint 8 follow-up (vault 30 §3 and §8): the composite foreign key from call_dispositions to campaign_contacts.
+-- Sprint 8 follow-up: the composite foreign key from call_dispositions to campaign_contacts.
 -- The sprint8_dispositions migration could not add it, because campaign_contacts had no (tenant_id, id) key.
 -- Runs as azid_owner in ONE transaction. Adds no table, no column, no policy and no grant.
 -- ON DELETE RESTRICT, not CASCADE: a disposition is a record of a call, so a contact with recorded outcomes is not

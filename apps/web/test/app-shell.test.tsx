@@ -15,11 +15,11 @@ const renderShell = () =>
   );
 
 describe('1.5 AppShell', () => {
-  it('the header contains "AZID TALK"', () => {
+  it('the header contains "ClawTalk Cloud"', () => {
     renderShell();
     const header = screen.getByRole('banner');
     expect(header.tagName).toBe('HEADER');
-    expect(header.textContent).toContain('AZID TALK');
+    expect(header.textContent).toContain('ClawTalk Cloud');
   });
 
   it('there is a nav landmark labelled "Primary"', () => {

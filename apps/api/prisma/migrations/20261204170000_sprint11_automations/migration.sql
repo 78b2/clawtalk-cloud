@@ -1,6 +1,6 @@
 -- Sprint 11 (tasks 11.1-11.3) and the task 6.8 webhook allow-list. Rules only: closed lists are CHECK constraints, so a
 -- row the rules engine cannot evaluate cannot be written, even by a direct INSERT. Every table carries tenant_id and is
--- protected by FORCE RLS on app_current_tenant_id() (vault 06, section 3.2); grants to azid_app are explicit.
+-- protected by FORCE RLS on app_current_tenant_id(); grants to azid_app are explicit.
 
 -- The tenant's webhook host allow-list. Empty by default: every webhook is refused until an Admin adds a host.
 CREATE TABLE "webhook_allowed_hosts" (

@@ -1,5 +1,5 @@
 <!--
-  Telnyx SIP trunk (PSTN interconnect for campaign calls, vault 43 / Sprint 12). Its own profile on port 5091, so it never
+  Telnyx SIP trunk (PSTN interconnect for campaign calls,  / Sprint 12). Its own profile on port 5091, so it never
   shares the internal (5060, Kamailio), external (5080) or vonage (5090) profile.
 
   - The gateway is named `telnyx`, the default member of the closed list PSTN_GATEWAYS in

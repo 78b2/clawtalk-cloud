@@ -1,4 +1,4 @@
-// Sprint 12 / vault 43: the Telnyx SIP gateway. The FreeSWITCH files are read from disk and checked as text: a strict
+// Sprint 12 / : the Telnyx SIP gateway. The FreeSWITCH files are read from disk and checked as text: a strict
 // well-formedness check (one root, nested tags, quoted attributes, no `--` in comments, valid entities), the gateway name
 // against the closed PSTN list, the env-set variables, and no literal secret. No network, no FreeSWITCH, no carrier.
 import { readFileSync } from 'node:fs';
@@ -80,7 +80,7 @@ function params(source: string): Map<string, string> {
 
 const gatewayNames = (source: string): string[] => [...source.matchAll(/<gateway name="([^"]+)"/g)].map((m) => m[1]!);
 
-describe('Telnyx SIP gateway: XML well-formedness (Sprint 12 / vault 43)', () => {
+describe('Telnyx SIP gateway: XML well-formedness (Sprint 12 / )', () => {
   it('the Telnyx profile is well-formed XML', () => {
     expect(xmlProblem(read(TELNYX_XML))).toBeNull();
   });
@@ -194,7 +194,7 @@ describe('Telnyx SIP gateway: vars.xml env-set variables', () => {
   });
 });
 
-describe('Telnyx gateway: closed gateway list and default (vault 43)', () => {
+describe('Telnyx gateway: closed gateway list and default', () => {
   it('telnyx is the default, and vonage is still a member of the list', () => {
     expect(DEFAULT_PSTN_GATEWAY).toBe('telnyx');
     expect(PSTN_GATEWAYS).toEqual(['telnyx', 'vonage']);

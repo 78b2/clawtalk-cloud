@@ -35,8 +35,6 @@ export const RATE_LIMIT_RULES = {
   /** 500 outbound SMS and WhatsApp messages per tenant per hour (messaging). */
   smsSendPerTenant: { name: 'sms:send:tenant', limit: 500, windowSeconds: 3600 },
   /** 5 quote requests per IP per hour on the public site (anti-spam; the IP is stored only as a hash). */
-  contactPerIp: { name: 'contact:ip', limit: 5, windowSeconds: 3600 },
-  signupPerIp: { name: 'signup:ip', limit: 5, windowSeconds: 3600 },
 } as const satisfies Record<string, RateLimitRule>;
 
 /**

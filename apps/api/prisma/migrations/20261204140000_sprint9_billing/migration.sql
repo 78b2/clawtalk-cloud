@@ -1,4 +1,4 @@
--- Sprint 9 billing engine (vault 31; supersedes the single-balance wallet sketched in vault 15).
+-- Sprint 9 billing engine.
 -- Money is integer minor units (BIGINT). Per-minute rates are integer millicents per minute (1 minor unit = 1000 millicents).
 -- Every table carries tenant_id with ENABLE + FORCE RLS and one FOR ALL policy (ADR-0003). Grants are explicit.
 -- Invariants that Prisma cannot express live here: CHECKs, immutable rows (trigger, also for the owner), and journals that

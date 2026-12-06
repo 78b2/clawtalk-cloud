@@ -1,5 +1,5 @@
 /**
- * Which numbers the platform may dial over the PSTN trunk (toll fraud, vault 31). Closed by default:
+ * Which numbers the platform may dial over the PSTN trunk (toll fraud, ). Closed by default:
  *   - North American numbers only (+1), and never premium (900, 976), toll-free (800, 833, 844, 855, 866, 877, 888),
  *     or N11 service codes;
  *   - a deny list of Caribbean and other NANP area codes that are known for pay-per-call and revenue-share fraud;

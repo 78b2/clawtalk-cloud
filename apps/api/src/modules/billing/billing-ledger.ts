@@ -1,5 +1,5 @@
 /**
- * Double-entry ledger rules (Sprint 9, vault 31). Pure: the database enforces the same invariant at COMMIT
+ * Double-entry ledger rules (Sprint 9, ). Pure: the database enforces the same invariant at COMMIT
  * (`ledger_assert_journal_balanced`), this module builds the journals and reads balances from entries.
  *
  * Accounts: RECEIVABLE (what the tenant owes), REVENUE (what was earned), CASH (what was collected).

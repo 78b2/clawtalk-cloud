@@ -1,4 +1,4 @@
-// QA gap tests for the dialer's database reads and dial check (Sprint 8 tasks 8.3 to 8.9, vault 28 section 5 and vault 29).
+// QA gap tests for the dialer's database reads and dial check (Sprint 8 tasks 8.3 to 8.9,  and ).
 // The dialer has no HTTP request, so each read runs under `withTenant`. Real PostgreSQL with FORCE RLS: a tenant cannot read
 // another tenant's campaign, contact or caller-ID DID, the dial check is blocked only by its own tenant's lists, and a
 // number it cannot normalize is never dialed.
@@ -17,7 +17,7 @@ const DNC_A = '+15550199';
 const CLEAN = '+15550100';
 const VOICEMAIL = 'tone_stream://%(400,200,440)';
 
-describeDb('gap: the dialer reads and the dial check are tenant-scoped (vault 28 section 5, vault 29)', () => {
+describeDb('gap: the dialer reads and the dial check are tenant-scoped', () => {
   let owner: PgPool;
   let prisma: PrismaService;
   let seed: Seed;

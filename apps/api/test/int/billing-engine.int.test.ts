@@ -1,4 +1,4 @@
-// Sprint 9 (tasks 9.1-9.5 scope, vault 31): rating runs once per CDR, longest-prefix and increment rounding end to end,
+// Sprint 9 (tasks 9.1-9.5 scope, ): rating runs once per CDR, longest-prefix and increment rounding end to end,
 // ledger balance from entries over random usage, invoices per tenant and period, spend cap, and a payment adapter
 // whose only implementation in tests is the in-memory double. Services are built directly (no HTTP), as the owner of
 // the RLS context is the explicit `withTenant` call.

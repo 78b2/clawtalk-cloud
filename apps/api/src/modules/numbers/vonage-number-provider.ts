@@ -11,7 +11,7 @@ import {
 } from './number-provider.port.js';
 
 /**
- * Vonage Numbers adapter (Sprint 12, vault 38). DISABLED unless `NUMBER_PROVIDER=vonage` AND both `VONAGE_API_KEY` and
+ * Vonage Numbers adapter (Sprint 12, ). DISABLED unless `NUMBER_PROVIDER=vonage` AND both `VONAGE_API_KEY` and
  * `VONAGE_API_SECRET` are non-empty (see `number-provider.factory.ts`). With empty credentials every method refuses before
  * any network I/O. No test calls the live API; the tests stub `fetch`.
  *
@@ -23,7 +23,7 @@ import {
  * Authentication is HTTP Basic with the API key and secret (`Authorization: Basic base64(key:secret)`). The secret never
  * goes into a URL, a log line or an error message. Vonage numbers carry no `+`, so E.164 is `+` plus `msisdn`.
  *
- * Unverified in this sprint (see the vault note): the currency of `cost` (assumed EUR), that `cost` is a monthly price,
+ * Unverified in this sprint: the currency of `cost` (assumed EUR), that `cost` is a monthly price,
  * that the set-up price is zero, and that Basic auth is accepted on every Numbers endpoint.
  *
  * Country: buy and cancel need the ISO country of the number. The port does not carry it, so the adapter uses, in order,

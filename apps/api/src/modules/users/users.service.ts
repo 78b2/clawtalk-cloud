@@ -7,7 +7,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { SubscriptionService } from '../billing/subscription.service.js';
 import {
   SessionRevokeReason,
   UserRole,
@@ -109,7 +108,6 @@ export class UsersService {
     @Inject(SipRevoker) private readonly sipRevoker: SipRevoker,
     @Inject(SessionEventsBus) private readonly sessionEvents: SessionEventsBus,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
-    @Inject(SubscriptionService) private readonly subscriptions: SubscriptionService,
   ) {}
 
   async listUsers(): Promise<TenantUserRecord[]> {
@@ -149,7 +147,6 @@ export class UsersService {
         where: { id: actor.tenantId },
         select: { slug: true },
       });
-      await this.subscriptions.assertSeatAvailable(tx);
 
       await tx.$executeRaw`SAVEPOINT invite_user_sp`;
       let userId: string;
