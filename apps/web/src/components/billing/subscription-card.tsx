@@ -24,7 +24,7 @@ function statusText(status: SubscriptionSummary['status']): { label: string; ton
     case 'CANCELED':
       return { label: 'Canceled', tone: 'text-muted-foreground' };
     default:
-      return { label: 'No plan', tone: 'text-muted-foreground' };
+      return { label: 'Internal workspace, no plan limits', tone: 'text-muted-foreground' };
   }
 }
 
@@ -63,7 +63,7 @@ export function SubscriptionCard() {
           <CreditCard className="size-5 text-primary" aria-hidden="true" />
           <div>
             <h2 id="plan-heading" className="text-base font-semibold">
-              {sub.planId ? PLAN_NAMES[sub.planId] : 'No plan'} plan
+              {sub.planId ? `${PLAN_NAMES[sub.planId]} plan` : 'No plan'}
             </h2>
             <p className={`text-sm font-medium ${status.tone}`}>{status.label}</p>
           </div>
